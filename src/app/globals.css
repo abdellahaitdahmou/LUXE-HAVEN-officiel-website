@@ -1,0 +1,227 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Airbnb Cereal VF";
+  src: url("/fonts/airbnb-cereal-ext.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Airbnb Cereal VF";
+  src: url("/fonts/airbnb-cereal.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@layer base {
+  :root {
+    --font-sans: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    --font-serif: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    --background: 44 48% 97%; /* #FAF7EF warm ivory */
+    --foreground: 33 15% 11%; /* #211D18 charcoal ink */
+    --border: 37 25% 86%;     /* #E5DED1 warm stone */
+    --input: 37 25% 86%;
+    --ring: 37 60% 29%;       /* #76531E deep bronze */
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    font-family: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    @apply bg-background text-foreground antialiased selection:bg-brand-gold selection:text-brand-black;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  /* Primary Luxury Button (Charcoal Obsidian + Champagne Gold -> Royal Bronze on Hover) */
+  .btn-luxe-primary {
+    @apply inline-flex items-center justify-center gap-2 font-semibold transition-all duration-200 select-none cursor-pointer;
+    background: linear-gradient(135deg, #211D18 0%, #2E2820 50%, #181511 100%);
+    color: #DFBA69;
+    border: 1px solid rgba(223, 186, 105, 0.38);
+    box-shadow: 0 6px 20px -4px rgba(24, 21, 17, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  }
+  .btn-luxe-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #76531E 0%, #8E6527 50%, #5E4116 100%);
+    color: #FFFFFF;
+    border-color: rgba(223, 186, 105, 0.75);
+    box-shadow: 0 10px 26px -4px rgba(118, 83, 30, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+    transform: translateY(-1px);
+  }
+  .btn-luxe-primary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Royal Moroccan Bronze CTA Button */
+  .btn-luxe-bronze {
+    @apply inline-flex items-center justify-center gap-2 font-semibold transition-all duration-200 select-none cursor-pointer;
+    background: linear-gradient(135deg, #76531E 0%, #8E6527 50%, #5E4116 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(223, 186, 105, 0.35);
+    box-shadow: 0 6px 20px -4px rgba(118, 83, 30, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+  }
+  .btn-luxe-bronze:hover:not(:disabled) {
+    background: linear-gradient(135deg, #211D18 0%, #2E2820 50%, #181511 100%);
+    color: #DFBA69;
+    border-color: rgba(223, 186, 105, 0.65);
+    box-shadow: 0 10px 26px -4px rgba(24, 21, 17, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+  }
+  .btn-luxe-bronze:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Champagne Gold Highlight CTA Button */
+  .btn-luxe-gold {
+    @apply inline-flex items-center justify-center gap-2 font-bold transition-all duration-200 select-none cursor-pointer;
+    background: linear-gradient(135deg, #DFBA69 0%, #EBD08E 50%, #CCA147 100%);
+    color: #181511;
+    border: 1px solid rgba(255, 243, 209, 0.65);
+    box-shadow: 0 8px 24px -4px rgba(223, 186, 105, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
+  }
+  .btn-luxe-gold:hover:not(:disabled) {
+    background: linear-gradient(135deg, #E8C77B 0%, #F3DC9F 50%, #D9B056 100%);
+    color: #181511;
+    box-shadow: 0 12px 28px -4px rgba(223, 186, 105, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+    transform: translateY(-1px);
+  }
+  .btn-luxe-gold:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Architectural Ivory / Glass Secondary Button */
+  .btn-luxe-secondary {
+    @apply inline-flex items-center justify-center gap-2 font-semibold transition-all duration-200 select-none cursor-pointer;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    color: #211D18;
+    border: 1px solid #DCD3C2;
+    box-shadow: 0 2px 10px -2px rgba(33, 29, 24, 0.08);
+  }
+  .btn-luxe-secondary:hover:not(:disabled) {
+    background: #211D18;
+    color: #DFBA69;
+    border-color: #211D18;
+    box-shadow: 0 8px 20px -4px rgba(33, 29, 24, 0.22);
+    transform: translateY(-1px);
+  }
+  .btn-luxe-secondary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Translucent Champagne-Gold Search Section Subheader */
+  .search-section-gold {
+    position: relative;
+    z-index: 30;
+    background:
+      radial-gradient(ellipse 75% 100% at 50% 0%, rgba(223, 186, 105, 0.32) 0%, transparent 75%),
+      linear-gradient(135deg, rgba(223, 186, 105, 0.22) 0%, rgba(252, 246, 232, 0.88) 50%, rgba(223, 186, 105, 0.26) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(223, 186, 105, 0.5);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.65),
+      0 10px 30px -10px rgba(118, 83, 30, 0.14);
+  }
+
+  /* Translucent Gold-Pearl Luxury Search Pill Bar */
+  .search-bar-luxe-gold {
+    position: relative;
+    z-index: 30;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 252, 244, 0.88) 0%,
+      rgba(247, 233, 198, 0.82) 50%,
+      rgba(255, 251, 240, 0.88) 100%
+    );
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1.5px solid rgba(223, 186, 105, 0.75);
+    box-shadow:
+      0 20px 48px -12px rgba(118, 83, 30, 0.24),
+      0 0 0 4px rgba(223, 186, 105, 0.18),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+  }
+  .search-bar-luxe-gold:hover {
+    border-color: rgba(184, 141, 58, 0.92);
+    box-shadow:
+      0 24px 54px -12px rgba(118, 83, 30, 0.32),
+      0 0 0 5px rgba(223, 186, 105, 0.24),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.88);
+  }
+}
+
+@layer utilities {
+  .h-13 {
+    height: 3.25rem;
+  }
+  .bg-white\/98 {
+    background-color: rgba(255, 255, 255, 0.98);
+  }
+  .shadow-xs {
+    box-shadow: 0 1px 3px 0 rgba(33, 29, 24, 0.06), 0 1px 2px -1px rgba(33, 29, 24, 0.06);
+  }
+}
+
+/* Custom scrollbars for timeline grids */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F2EDE4;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1C7B7;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #76531E;
+}
+
+/* Tabular figures for rates and dates */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Elegant luxury styling for native date inputs */
+input[type="date"] {
+  cursor: pointer;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* RTL Helpers */
+[dir="rtl"] {
+  text-align: right;
+}

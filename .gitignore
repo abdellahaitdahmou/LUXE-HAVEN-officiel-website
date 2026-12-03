@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js build & caches
+.next/
+out/
+build/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Local tools & logs
+.tools/
+*.log
+npm-debug.log*
+
+# Local uploads (production uses Supabase Storage)
+public/uploads/
+
+# OS files
+.DS_Store
+Thumbs.db
