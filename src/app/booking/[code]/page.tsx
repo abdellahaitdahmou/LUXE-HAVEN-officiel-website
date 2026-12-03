@@ -277,13 +277,13 @@ export default function BookingGuestPassPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full md:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {!isCancelled && (
               <>
                 <button
                   type="button"
                   onClick={() => setEditModalOpen(true)}
-                  className="btn-luxe-secondary px-3.5 h-[42px] min-h-[42px] rounded-xl text-xs"
+                  className="btn-luxe-secondary px-3.5 h-[44px] min-h-[44px] rounded-xl text-xs w-full sm:w-auto justify-center"
                 >
                   <Edit3 className="w-3.5 h-3.5 text-brand-bronze" />
                   <span>Edit Stay</span>
@@ -292,7 +292,7 @@ export default function BookingGuestPassPage() {
                 <button
                   type="button"
                   onClick={() => setCancelModalOpen(true)}
-                  className="px-3.5 h-[42px] min-h-[42px] rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  className="px-3.5 h-[44px] min-h-[44px] rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors w-full sm:w-auto"
                 >
                   <XCircle className="w-3.5 h-3.5" />
                   <span>Cancel Booking</span>
@@ -304,7 +304,7 @@ export default function BookingGuestPassPage() {
               href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-4 h-[42px] min-h-[42px] rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm"
+              className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-4 h-[44px] min-h-[44px] rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm"
             >
               <MessageSquare className="w-4 h-4" />
               <span>WhatsApp Concierge</span>
@@ -671,8 +671,8 @@ export default function BookingGuestPassPage() {
 
       {/* Edit Reservation Modal */}
       {editModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-brand-stone space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-brand-stone space-y-4 max-h-[90dvh] overflow-y-auto safe-area-bottom">
             <div className="flex items-center justify-between pb-3 border-b border-brand-stone">
               <h3 className="font-serif text-lg font-bold text-brand-charcoal">
                 Edit Reservation ({reservation.confirmationCode})
@@ -687,7 +687,7 @@ export default function BookingGuestPassPage() {
             </div>
 
             <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold uppercase text-[10px] text-brand-taupe mb-1">
                     Check-In
@@ -778,8 +778,8 @@ export default function BookingGuestPassPage() {
 
       {/* Cancel Reservation Modal (Firm Policy Calculation) */}
       {cancelModalOpen && firmPolicyQuote && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-brand-stone space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-brand-stone space-y-4 max-h-[90dvh] overflow-y-auto safe-area-bottom">
             <div className="flex items-start justify-between">
               <div className="w-11 h-11 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
                 <AlertTriangle className="w-5 h-5" />

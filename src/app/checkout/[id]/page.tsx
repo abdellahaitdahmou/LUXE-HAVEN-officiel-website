@@ -351,7 +351,7 @@ function CheckoutContent() {
                       <div className="text-[10px] font-bold uppercase text-brand-taupe">
                         IBAN (SWIFT: {BANK_TRANSFER_INFO.swift})
                       </div>
-                      <div className="font-mono font-bold text-brand-charcoal mt-0.5 truncate">
+                      <div className="font-mono text-[11px] sm:text-xs font-bold text-brand-charcoal mt-0.5 break-all">
                         {BANK_TRANSFER_INFO.iban}
                       </div>
                     </div>

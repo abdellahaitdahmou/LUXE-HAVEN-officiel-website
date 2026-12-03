@@ -42,6 +42,12 @@
     @apply bg-background text-foreground antialiased selection:bg-brand-gold selection:text-brand-black;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .safe-area-bottom {
+    padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
   }
 
   h1,

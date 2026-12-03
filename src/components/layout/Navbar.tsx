@@ -26,7 +26,7 @@ export function Navbar({ variant = "light" }: NavbarProps) {
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-16 sm:h-20">
           {/* Brand Mark */}
           <div className="flex-shrink-0 flex items-center">
             <BrandLogo variant={isLight ? "light" : "dark"} size="md" />
@@ -152,7 +152,7 @@ export function Navbar({ variant = "light" }: NavbarProps) {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
-          className={`md:hidden border-t px-4 pt-4 pb-6 space-y-3 animate-in slide-in-from-top duration-200 ${
+          className={`md:hidden border-t px-4 pt-4 pb-6 space-y-3 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-in slide-in-from-top duration-200 ${
             isLight
               ? "bg-white border-brand-stone text-brand-charcoal"
               : "bg-brand-charcoal border-brand-stone/20 text-brand-ivory"

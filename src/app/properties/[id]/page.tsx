@@ -142,7 +142,7 @@ function PropertyDetailContent() {
     <div className="min-h-screen bg-brand-ivory flex flex-col justify-between">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 md:pb-10 w-full flex-1">
         {/* Title & Location Header */}
         <div className="mb-6">
           <div className="flex items-center gap-2 text-xs font-semibold text-brand-bronze mb-2">
@@ -256,15 +256,15 @@ function PropertyDetailContent() {
           <button
             type="button"
             onClick={() => setIsGalleryOpen(true)}
-            className="btn-luxe-secondary absolute bottom-4 right-4 px-5 h-[44px] min-h-[44px] rounded-full text-xs"
+            className="btn-luxe-secondary absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 sm:px-5 h-[40px] sm:h-[44px] min-h-[40px] sm:min-h-[44px] rounded-full text-[11px] sm:text-xs"
           >
-            <Grid className="w-4 h-4 text-brand-bronze" />
+            <Grid className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-bronze" />
             <span>{t.property.viewAllPhotos.replace("{count}", String(photos.length))}</span>
           </button>
         </div>
 
         {/* Content Layout: 2 Columns on Desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 items-start pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12 items-start pb-8 sm:pb-16">
           {/* Left Column: Details */}
           <div className="lg:col-span-2 space-y-10">
             {/* Direct Booking Highlight */}

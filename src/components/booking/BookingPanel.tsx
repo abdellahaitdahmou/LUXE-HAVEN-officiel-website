@@ -376,8 +376,11 @@ export function BookingPanel({
 
   return (
     <div className="w-full">
-      {/* Desktop Card */}
-      <div className="bg-white rounded-3xl border border-brand-stone p-6 sm:p-7 shadow-xl lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto overscroll-contain">
+      {/* Desktop / Inline Card */}
+      <div
+        id="booking-calendar-panel"
+        className="bg-white rounded-3xl border border-brand-stone p-4 sm:p-6 lg:p-7 shadow-xl lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto overscroll-contain scroll-mt-24"
+      >
         {/* Price header (Live Hostaway Synced Rate) */}
         <div className="flex items-baseline justify-between pb-5 border-b border-brand-stone/60">
           <div>
@@ -805,26 +808,53 @@ export function BookingPanel({
       </div>
 
       {/* Mobile Sticky Bottom Booking Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-stone p-4 px-5 shadow-2xl safe-area-bottom">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <div className="text-[10px] text-brand-taupe uppercase font-bold tracking-wider">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-stone px-4 pt-3 shadow-2xl safe-area-bottom">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[10px] text-brand-taupe uppercase font-bold tracking-wider truncate">
               {nights > 0 ? t.bookingPanel.totalNights.replace("{nights}", String(nights)) : t.bookingPanel.nightlyRate}
             </div>
-            <div className="text-lg font-bold text-brand-charcoal font-sans">
+            <div className="text-base sm:text-lg font-bold text-brand-charcoal font-sans truncate">
               {formatCurrency(grandTotal > 0 ? grandTotal : displayedHeaderNightlyRate)}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleProceedToCheckout}
-            disabled={!checkIn || !checkOut || nights <= 0 || !!quoteError}
-            className="btn-luxe-primary flex-1 max-w-[200px] h-[48px] min-h-[48px] rounded-full text-xs tracking-wide disabled:opacity-50"
-          >
-            <span>{t.property.instantBook}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {!checkIn || !checkOut || nights <= 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById("booking-calendar-panel")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="btn-luxe-primary shrink-0 px-5 h-[46px] min-h-[46px] rounded-full text-xs tracking-wide whitespace-nowrap"
+            >
+              <CalendarIcon className="w-3.5 h-3.5" />
+              <span>
+                {locale === "fr"
+                  ? "Choisir les dates"
+                  : locale === "ar"
+                  ? "اختر التواريخ"
+                  : "Select Dates"}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleProceedToCheckout}
+              disabled={!!quoteError}
+              className="btn-luxe-primary shrink-0 px-5 h-[46px] min-h-[46px] rounded-full text-xs tracking-wide whitespace-nowrap disabled:opacity-50"
+            >
+              <span>
+                {locale === "fr"
+                  ? "Réserver"
+                  : locale === "ar"
+                  ? "احجز الآن"
+                  : "Reserve Now"}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </div>
