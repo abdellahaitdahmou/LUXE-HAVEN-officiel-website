@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
 import { updateHostawayCalendar } from "@/lib/hostaway/client";
 import { calculateFirmCancellation } from "@/lib/policies/firmPolicy";
+import { sendManagerBookingNotification } from "@/lib/notifications/managerEmail";
 
 function subtractOneDay(dateStr: string): string {
   const d = new Date(`${dateStr}T12:00:00Z`);
@@ -137,6 +138,12 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      if (updated) {
+        await sendManagerBookingNotification("booking_edited", updated).catch((err) =>
+          console.error("Manager email error:", err)
+        );
+      }
+
       return NextResponse.json({
         status: "success",
         message: "Your reservation has been updated.",
@@ -170,6 +177,12 @@ export async function POST(req: NextRequest) {
           endDate: lastNight,
           isAvailable: 1,
         }).catch((err) => console.error("Hostaway release on cancel error:", err));
+      }
+
+      if (cancelled) {
+        await sendManagerBookingNotification("booking_cancelled", cancelled, {
+          summaryNote: policyQuote.summaryEn,
+        }).catch((err) => console.error("Manager email error:", err));
       }
 
       return NextResponse.json({

@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs/promises";
 import { db } from "@/lib/store/database";
 import { getSupabaseAdmin } from "@/lib/supabase/client";
+import { sendManagerBookingNotification } from "@/lib/notifications/managerEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -123,6 +124,13 @@ export async function POST(req: NextRequest) {
     const { reservation: updated } = db.updateReservationDetails(reservation.id, {
       internalNotes: noteParts.join(" | "),
     });
+
+    if (updated) {
+      await sendManagerBookingNotification("transfer_proof_uploaded", updated, {
+        proofUrl,
+        transferRef: transferReference || undefined,
+      }).catch((err) => console.error("Manager email error:", err));
+    }
 
     return NextResponse.json({
       status: "success",
