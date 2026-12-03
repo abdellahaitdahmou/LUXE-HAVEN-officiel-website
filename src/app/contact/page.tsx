@@ -72,7 +72,9 @@ export default function ContactPage() {
                   <div className="font-bold text-sm text-brand-charcoal">
                     {locale === "fr" ? "Opérations Téléphoniques" : locale === "ar" ? "الاتصال الهاتفي" : "Phone Operations"}
                   </div>
-                  <div className="text-[11px] text-brand-taupe">+212 (0) 528 84 90 00</div>
+                  <a href="tel:+212528813305" className="text-[11px] text-brand-taupe hover:text-brand-bronze transition-colors">
+                    +212528813305
+                  </a>
                 </div>
               </div>
 
@@ -82,7 +84,9 @@ export default function ContactPage() {
                   <div className="font-bold text-sm text-brand-charcoal">
                     {locale === "fr" ? "Demandes par E-mail" : locale === "ar" ? "البريد الإلكتروني" : "Email Inquiries"}
                   </div>
-                  <div className="text-[11px] text-brand-taupe">concierge@luxehaven.ma</div>
+                  <a href="mailto:service@luxehaven.ma" className="text-[11px] text-brand-taupe hover:text-brand-bronze transition-colors">
+                    service@luxehaven.ma
+                  </a>
                 </div>
               </div>
 

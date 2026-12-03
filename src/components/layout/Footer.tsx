@@ -26,11 +26,15 @@ export function Footer() {
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-brand-gold" />
-                <span>+212 (0) 528 84 90 00</span>
+                <a href="tel:+212528813305" className="hover:text-brand-gold transition-colors">
+                  +212528813305
+                </a>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-brand-gold" />
-                <span>concierge@luxehaven.ma</span>
+                <a href="mailto:service@luxehaven.ma" className="hover:text-brand-gold transition-colors">
+                  service@luxehaven.ma
+                </a>
               </div>
             </div>
           </div>
