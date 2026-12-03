@@ -50,8 +50,13 @@ export function PropertyCard({ property, searchParams }: PropertyCardProps) {
   if (searchParams?.guests) query.set("guests", String(searchParams.guests));
   const queryString = query.toString() ? `?${query.toString()}` : "";
 
+  const propertyHref = `/properties/${property.id}${queryString}`;
+
   return (
-    <div className="group rounded-2xl bg-white border border-brand-stone overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col">
+    <Link
+      href={propertyHref}
+      className="group rounded-2xl bg-white border border-brand-stone overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col cursor-pointer"
+    >
       {/* Photo with Carousel Controls */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-brand-stoneLight">
         <img
@@ -87,9 +92,9 @@ export function PropertyCard({ property, searchParams }: PropertyCardProps) {
           )}
         </div>
 
-        {/* Carousel buttons on hover */}
+        {/* Carousel buttons on hover (always accessible on touch/mobile) */}
         {photos.length > 1 && (
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10">
             <button
               type="button"
               onClick={prevPhoto}
@@ -129,11 +134,9 @@ export function PropertyCard({ property, searchParams }: PropertyCardProps) {
           </div>
 
           {/* Title */}
-          <Link href={`/properties/${property.id}${queryString}`}>
-            <h3 className="font-serif text-lg font-bold text-brand-charcoal line-clamp-1 hover:text-brand-bronze transition-colors">
-              {property.name}
-            </h3>
-          </Link>
+          <h3 className="font-serif text-lg font-bold text-brand-charcoal line-clamp-1 group-hover:text-brand-bronze transition-colors">
+            {property.name}
+          </h3>
 
           {/* Key specs */}
           <div className="flex items-center gap-4 text-xs text-brand-taupe mt-3 pb-4 border-b border-brand-stone/60">
@@ -164,14 +167,11 @@ export function PropertyCard({ property, searchParams }: PropertyCardProps) {
             <span className="text-xs text-brand-taupe"> {t.property.perNight}</span>
           </div>
 
-          <Link
-            href={`/properties/${property.id}${queryString}`}
-            className="btn-luxe-primary px-4.5 px-5 h-[42px] min-h-[42px] rounded-full text-xs tracking-wide"
-          >
+          <span className="btn-luxe-primary px-4 sm:px-5 h-[42px] min-h-[42px] rounded-full text-xs tracking-wide whitespace-nowrap shrink-0">
             <span>{t.common.viewStay}</span>
-          </Link>
+          </span>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
