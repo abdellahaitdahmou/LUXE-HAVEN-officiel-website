@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
 import { updateHostawayCalendar } from "@/lib/hostaway/client";
-import { sendManagerBookingNotification } from "@/lib/notifications/managerEmail";
+import {
+  sendManagerBookingNotification,
+  sendGuestBookingReceivedEmail,
+} from "@/lib/notifications/managerEmail";
 
 const sanitizeText = (val: unknown, maxLen = 300): string =>
   String(val ?? "")
@@ -130,9 +133,14 @@ export async function POST(req: NextRequest) {
       }).catch((err) => console.error("Hostaway calendar hold lock error:", err));
     }
 
-    await sendManagerBookingNotification("new_booking", reservation, {
-      transferRef: cleanTransferRef || undefined,
-    }).catch((err) => console.error("Manager email error:", err));
+    await Promise.all([
+      sendManagerBookingNotification("new_booking", reservation, {
+        transferRef: cleanTransferRef || undefined,
+      }).catch((err) => console.error("Manager email error:", err)),
+      sendGuestBookingReceivedEmail(reservation).catch((err) =>
+        console.error("Guest booking received email error:", err)
+      ),
+    ]);
 
     return NextResponse.json({
       status: "success",

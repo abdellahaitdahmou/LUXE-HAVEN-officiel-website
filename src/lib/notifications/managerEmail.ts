@@ -192,9 +192,10 @@ async function deliverEmail({
         auth: { user: smtpUser, pass: smtpPass },
       });
 
-      const from = process.env.SMTP_FROM || `"Luxe Haven" <${smtpUser}>`;
+      const from = process.env.SMTP_FROM || `"Luxe Haven" <service@luxehaven.ma>`;
       await transporter.sendMail({
         from,
+        replyTo: "service@luxehaven.ma",
         to: to.join(", "),
         subject,
         text,
@@ -328,6 +329,69 @@ export async function sendGuestCheckInUnlockedEmail(
   `;
 
   const text = `Dear ${reservation.guestFirstName} ${reservation.guestLastName},\nYour guest documents are verified! Your check-in details for ${reservation.propertyName} (${reservation.confirmationCode}) are now unlocked here:\n${stayPassUrl}`;
+
+  return deliverEmail({ to: [guestEmail], subject, html, text });
+}
+
+/**
+ * Automated email sent to the guest from service@luxehaven.ma right after
+ * placing a 24h bank transfer hold, with RIB/IBAN & proof upload link.
+ */
+export async function sendGuestBookingReceivedEmail(
+  reservation: Reservation
+): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
+  const guestEmail = String(reservation.guestEmail || "").trim();
+  if (!guestEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+    return { sent: false, recipients: [], reason: "Invalid guest email" };
+  }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
+  const stayPassUrl = `${appUrl}/booking/${reservation.confirmationCode}`;
+  const subject = `[Luxe Haven] Dates Held (24h) — Complete Bank Transfer (${reservation.confirmationCode})`;
+
+  const html = `
+    <div style="font-family: Arial, Helvetica, sans-serif; background:#FAF7EF; padding:24px; color:#211D18;">
+      <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #E5DED1; border-radius:16px; overflow:hidden;">
+        <div style="background:#211D18; color:#DFBA69; padding:22px 24px;">
+          <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:0.85;">Luxe Haven Morocco</div>
+          <h2 style="margin:6px 0 0; font-size:20px; color:#ffffff;">Your Dates Are Held for 24 Hours</h2>
+        </div>
+
+        <div style="padding:24px; font-size:14px; line-height:1.6;">
+          <p style="margin-top:0;">Dear <strong>${reservation.guestFirstName} ${reservation.guestLastName}</strong>,</p>
+          <p>Thank you for reserving <strong>${reservation.propertyName}</strong> (${reservation.checkInDate} → ${reservation.checkOutDate}).</p>
+
+          <div style="background:#FAF7EF; border:1px solid #E5DED1; border-radius:12px; padding:16px; margin:16px 0; font-size:13px;">
+            <div><strong>Amount Due:</strong> ${Number(reservation.totalPriceMad || 0).toLocaleString()} MAD</div>
+            <div><strong>Beneficiary:</strong> ${BANK_TRANSFER_INFO.beneficiary} (${BANK_TRANSFER_INFO.bankName})</div>
+            <div><strong>RIB:</strong> <span style="font-family:monospace;">${BANK_TRANSFER_INFO.rib}</span></div>
+            <div><strong>IBAN:</strong> <span style="font-family:monospace;">${BANK_TRANSFER_INFO.iban}</span> (SWIFT: ${BANK_TRANSFER_INFO.swift})</div>
+            <div><strong>Transfer Reference:</strong> <span style="font-family:monospace;">${reservation.confirmationCode}</span></div>
+          </div>
+
+          <p style="font-size:13px;">After completing your bank transfer, please upload your transfer receipt document on your Guest Stay Pass so we can confirm your booking:</p>
+
+          <div style="margin-top:18px;">
+            <a href="${stayPassUrl}" style="display:inline-block; background:#211D18; color:#DFBA69; text-decoration:none; padding:12px 20px; border-radius:999px; font-size:13px; font-weight:bold;">
+              Upload Transfer Proof on Stay Pass
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const text = [
+    `Dear ${reservation.guestFirstName} ${reservation.guestLastName},`,
+    `Your dates at ${reservation.propertyName} (${reservation.checkInDate} -> ${reservation.checkOutDate}) are held for 24 hours.`,
+    `Amount Due: ${reservation.totalPriceMad} MAD`,
+    `Beneficiary: ${BANK_TRANSFER_INFO.beneficiary} (${BANK_TRANSFER_INFO.bankName})`,
+    `RIB: ${BANK_TRANSFER_INFO.rib}`,
+    `IBAN: ${BANK_TRANSFER_INFO.iban} (SWIFT: ${BANK_TRANSFER_INFO.swift})`,
+    `Reference: ${reservation.confirmationCode}`,
+    ``,
+    `Upload your transfer proof document here to confirm your booking: ${stayPassUrl}`,
+  ].join("\n");
 
   return deliverEmail({ to: [guestEmail], subject, html, text });
 }
