@@ -25,6 +25,8 @@ import {
   Clock,
   Sparkles,
   HelpCircle,
+  Share2,
+  Check,
 } from "lucide-react";
 
 function PropertyDetailContent() {
@@ -43,6 +45,29 @@ function PropertyDetailContent() {
   // Gallery modal
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleShareProperty = async () => {
+    if (typeof window === "undefined" || !property) return;
+    const shareUrl = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: property.name,
+          text: `${property.name} — ${property.city}`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {}
+  };
 
   if (!property) {
     return (
@@ -145,11 +170,36 @@ function PropertyDetailContent() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 md:pb-10 w-full flex-1">
         {/* Title & Location Header */}
         <div className="mb-6">
-          <div className="flex items-center gap-2 text-xs font-semibold text-brand-bronze mb-2">
-            <MapPin className="w-4 h-4" />
-            <span>
-              {property.city}, {t.common.morocco} • {property.address}
-            </span>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-brand-bronze min-w-0">
+              <MapPin className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {property.city}, {t.common.morocco} • {property.address}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleShareProperty}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[36px] min-h-[36px] rounded-full bg-white border border-brand-stone hover:border-brand-bronze hover:bg-brand-stoneLight/50 text-xs font-semibold text-brand-charcoal shadow-xs transition-colors"
+              aria-label="Share property link"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">
+                    {locale === "fr" ? "Lien copié" : locale === "ar" ? "تم النسخ" : "Copied"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5 text-brand-bronze" />
+                  <span>
+                    {locale === "fr" ? "Partager" : locale === "ar" ? "مشاركة" : "Share"}
+                  </span>
+                </>
+              )}
+            </button>
           </div>
           <h1 className="font-serif text-2xl sm:text-4xl font-bold text-brand-charcoal">
             {property.name}
