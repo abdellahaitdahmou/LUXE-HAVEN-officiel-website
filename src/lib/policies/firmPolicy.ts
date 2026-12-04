@@ -113,3 +113,38 @@ export function extractTransferProofInfo(internalNotes?: string): TransferProofI
 
   return { proofUrl, transferRef, submittedAt, rejectedReason, docsVerified };
 }
+
+export const DEFAULT_CHECKIN_TEMPLATE = `Welcome to {{property_name}}, {{guest_name}}!
+
+We are delighted to host you from {{check_in_date}} (check-in from 15:00) to {{check_out_date}} (check-out by 11:00).
+
+• Door / Lockbox Code: {{access_code}}
+• Wi-Fi Network: {{wifi_ssid}}
+• Wi-Fi Password: {{wifi_password}}
+
+If you need anything during your stay, our concierge team is available on WhatsApp or +212528813305.`;
+
+export function renderCheckInTemplate(
+  template: string | undefined,
+  vars: {
+    guestName?: string;
+    propertyName?: string;
+    checkInDate?: string;
+    checkOutDate?: string;
+    confirmationCode?: string;
+    accessCode?: string;
+    wifiSsid?: string;
+    wifiPassword?: string;
+  }
+): string {
+  const source = (template && template.trim()) || DEFAULT_CHECKIN_TEMPLATE;
+  return source
+    .replace(/\{\{guest_name\}\}/gi, vars.guestName || "Guest")
+    .replace(/\{\{property_name\}\}/gi, vars.propertyName || "Luxe Haven Residence")
+    .replace(/\{\{check_in_date\}\}/gi, vars.checkInDate || "")
+    .replace(/\{\{check_out_date\}\}/gi, vars.checkOutDate || "")
+    .replace(/\{\{confirmation_code\}\}/gi, vars.confirmationCode || "")
+    .replace(/\{\{access_code\}\}/gi, vars.accessCode || "Provided by concierge")
+    .replace(/\{\{wifi_ssid\}\}/gi, vars.wifiSsid || "LuxeHaven_WiFi")
+    .replace(/\{\{wifi_password\}\}/gi, vars.wifiPassword || "Provided on arrival");
+}

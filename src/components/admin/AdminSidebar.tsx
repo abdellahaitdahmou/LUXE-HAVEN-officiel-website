@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   PanelLeftClose,
   X,
+  KeyRound,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -45,6 +46,7 @@ export function AdminSidebar({
         { label: "Calendar", href: "/admin/calendar", icon: CalendarDays, roles: ["admin", "ops", "owner"] },
         { label: "Reservations", href: "/admin/reservations", icon: BookmarkCheck, roles: ["admin", "ops"] },
         { label: "Listings", href: "/admin/listings", icon: Building, roles: ["admin", "ops", "owner"] },
+        { label: "Check-In Templates", href: "/admin/check-in-templates", icon: KeyRound, roles: ["admin", "ops"] },
         { label: "Guest Inbox", href: "/admin/inbox", icon: Mail, roles: ["admin", "ops"] },
       ],
     },

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
+import { extractTransferProofInfo, renderCheckInTemplate } from "@/lib/policies/firmPolicy";
 
 export async function GET(req: NextRequest) {
   await db.hydrateFromSupabase();
@@ -23,7 +24,36 @@ export async function GET(req: NextRequest) {
 
   if (code || id) {
     const res = db.getReservation(code || id || "");
-    if (res) return NextResponse.json({ reservation: res });
+    if (res) {
+      const proof = extractTransferProofInfo(res.internalNotes);
+      let propertyAccess: {
+        accessCode: string;
+        wifiSsid: string;
+        wifiPassword: string;
+        renderedInstructions: string;
+      } | null = null;
+
+      if (res.paymentStatus === "paid" && proof.docsVerified) {
+        const prop = db.getPropertyById(res.propertyId);
+        propertyAccess = {
+          accessCode: prop?.accessCode || "4829",
+          wifiSsid: prop?.wifiSsid || "LuxeHaven_Residence",
+          wifiPassword: prop?.wifiPassword || "WelcomeToLuxeHaven2026",
+          renderedInstructions: renderCheckInTemplate(prop?.checkInInstructions, {
+            guestName: `${res.guestFirstName} ${res.guestLastName}`.trim(),
+            propertyName: res.propertyName,
+            checkInDate: res.checkInDate,
+            checkOutDate: res.checkOutDate,
+            confirmationCode: res.confirmationCode,
+            accessCode: prop?.accessCode || "4829",
+            wifiSsid: prop?.wifiSsid || "LuxeHaven_Residence",
+            wifiPassword: prop?.wifiPassword || "WelcomeToLuxeHaven2026",
+          }),
+        };
+      }
+
+      return NextResponse.json({ reservation: res, propertyAccess });
+    }
     return NextResponse.json({ error: "Reservation not found" }, { status: 404 });
   }
 

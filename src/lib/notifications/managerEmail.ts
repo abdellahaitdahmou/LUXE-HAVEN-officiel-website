@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { Reservation } from "@/lib/store/database";
-import { BANK_TRANSFER_INFO } from "@/lib/policies/firmPolicy";
+import { Property } from "@/lib/hostaway/mockData";
+import { BANK_TRANSFER_INFO, renderCheckInTemplate } from "@/lib/policies/firmPolicy";
 
 export type ManagerBookingEvent =
   | "new_booking"
@@ -569,7 +570,8 @@ export async function sendGuestBookingConfirmedEmail(
  * and unlocks private check-in details.
  */
 export async function sendGuestCheckInUnlockedEmail(
-  reservation: Reservation
+  reservation: Reservation,
+  property?: Property | null
 ): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
   const guestEmail = String(reservation.guestEmail || "").trim();
   if (!guestEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
@@ -580,22 +582,47 @@ export async function sendGuestCheckInUnlockedEmail(
   const stayPassUrl = `${appUrl}/booking/${reservation.confirmationCode}`;
   const subject = `[Luxe Haven] Check-In Details Unlocked — ${reservation.confirmationCode}`;
 
+  const renderedMessage = renderCheckInTemplate(property?.checkInInstructions, {
+    guestName: `${reservation.guestFirstName} ${reservation.guestLastName}`.trim(),
+    propertyName: reservation.propertyName,
+    checkInDate: reservation.checkInDate,
+    checkOutDate: reservation.checkOutDate,
+    confirmationCode: reservation.confirmationCode,
+    accessCode: property?.accessCode,
+    wifiSsid: property?.wifiSsid,
+    wifiPassword: property?.wifiPassword,
+  });
+
+  const accessRows = buildDetailRows([
+    { label: "Door / Lockbox Code", value: `<span style="font-family:monospace; letter-spacing:1px;">${escapeHtml(property?.accessCode || "See instructions below")}</span>`, highlight: true },
+    { label: "Wi-Fi Network (SSID)", value: escapeHtml(property?.wifiSsid || "LuxeHaven_Residence") },
+    { label: "Wi-Fi Password", value: `<span style="font-family:monospace;">${escapeHtml(property?.wifiPassword || "See instructions below")}</span>` },
+  ]);
+
   const bodyHtml = `
     <p style="margin:0 0 12px;">Dear <strong>${escapeHtml(reservation.guestFirstName)} ${escapeHtml(reservation.guestLastName)}</strong>,</p>
     <p style="margin:0 0 18px;">
       Thank you for completing your guest document verification. We look forward to welcoming you to <strong>${escapeHtml(reservation.propertyName)}</strong> on <strong>${escapeHtml(reservation.checkInDate)}</strong> (check-in from <strong>15:00</strong>).
     </p>
 
-    <div style="background-color:#FAF7EF; border:1px solid #DFBA69; border-radius:14px; padding:18px 20px; font-size:13px;">
-      <div style="font-weight:700; color:#76531E; margin-bottom:4px;">Your Private Arrival Pass Is Ready</div>
-      <div style="color:#4B453E;">Your smart lockbox PIN code, Wi-Fi credentials, and residence arrival instructions are now unlocked on your digital Stay Pass.</div>
+    <div style="background-color:#FAF7EF; border:1px solid #DFBA69; border-radius:14px; padding:18px 20px; margin-bottom:18px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:#76531E; margin-bottom:6px;">
+        Private Access Credentials
+      </div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        ${accessRows}
+      </table>
+    </div>
+
+    <div style="background-color:#FFFDF8; border:1px solid #EAE3D5; border-radius:14px; padding:16px 20px; font-size:13px; color:#332D26; white-space:pre-line;">
+      ${escapeHtml(renderedMessage)}
     </div>
 
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
       <tr>
         <td>
           <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:999px; font-size:13px; font-weight:700;">
-            View Lockbox PIN &amp; Check-In Guide
+            Open Digital Stay Pass
           </a>
         </td>
       </tr>
@@ -612,7 +639,7 @@ export async function sendGuestCheckInUnlockedEmail(
     bodyHtml,
   });
 
-  const text = `Dear ${reservation.guestFirstName} ${reservation.guestLastName},\nYour guest documents are verified! Your check-in details for ${reservation.propertyName} (${reservation.confirmationCode}) are now unlocked here:\n${stayPassUrl}`;
+  const text = `${renderedMessage}\n\nDigital Stay Pass: ${stayPassUrl}`;
 
   return deliverEmail({ to: [guestEmail], subject, html, text });
 }

@@ -72,7 +72,8 @@ export async function POST(req: NextRequest) {
       });
 
       if (updated) {
-        await sendGuestCheckInUnlockedEmail(updated).catch((err) =>
+        const property = db.getPropertyById(updated.propertyId);
+        await sendGuestCheckInUnlockedEmail(updated, property).catch((err) =>
           console.error("Guest check-in unlock email error:", err)
         );
       }

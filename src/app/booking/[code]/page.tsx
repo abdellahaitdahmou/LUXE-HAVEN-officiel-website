@@ -38,6 +38,12 @@ export default function BookingGuestPassPage() {
 
   const code = Array.isArray(params?.code) ? params.code[0] : (params?.code as string) || "";
   const [reservation, setReservation] = useState<any>(null);
+  const [propertyAccess, setPropertyAccess] = useState<{
+    accessCode: string;
+    wifiSsid: string;
+    wifiPassword: string;
+    renderedInstructions: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -69,6 +75,7 @@ export default function BookingGuestPassPage() {
         .then((data) => {
           if (data && data.reservation) {
             setReservation(data.reservation);
+            if (data.propertyAccess) setPropertyAccess(data.propertyAccess);
             setEditCheckIn(data.reservation.checkInDate);
             setEditCheckOut(data.reservation.checkOutDate);
             setEditGuests(data.reservation.numberOfGuests || 2);
@@ -598,39 +605,53 @@ export default function BookingGuestPassPage() {
             </div>
 
             {isPaid && docsVerified ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                <div className="p-5 rounded-2xl bg-brand-ivory border border-brand-stone space-y-3">
-                  <div className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
-                    <Key className="w-4 h-4 text-brand-bronze" />
-                    <span>Smart Lockbox & Key Pass</span>
+              <div className="space-y-5 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="p-5 rounded-2xl bg-brand-ivory border border-brand-stone space-y-3">
+                    <div className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
+                      <Key className="w-4 h-4 text-brand-bronze" />
+                      <span>Smart Lockbox &amp; Key Pass</span>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-brand-stone flex justify-between items-center">
+                      <span className="text-brand-taupe">Door / Lockbox Code</span>
+                      <span className="font-mono text-base font-bold text-brand-charcoal tracking-widest">
+                        {propertyAccess?.accessCode || "4829"}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-brand-taupe leading-relaxed">
-                    The key safe is located to the right of the main entrance door. Enter the 4-digit code and pull down the release latch.
-                  </p>
-                  <div className="p-3 bg-white rounded-xl border border-brand-stone flex justify-between items-center">
-                    <span className="text-brand-taupe">Key Box PIN Code</span>
-                    <span className="font-mono text-base font-bold text-brand-charcoal tracking-widest">
-                      4829
-                    </span>
+
+                  <div className="p-5 rounded-2xl bg-brand-ivory border border-brand-stone space-y-3">
+                    <div className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
+                      <Wifi className="w-4 h-4 text-brand-bronze" />
+                      <span>{t.bookingPage.wifiDetails}</span>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-brand-stone space-y-2">
+                      <div className="flex justify-between">
+                        <span className="text-brand-taupe">Network (SSID)</span>
+                        <span className="font-bold text-brand-charcoal">
+                          {propertyAccess?.wifiSsid || "LuxeHaven_Residence"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-brand-taupe">Password</span>
+                        <span className="font-mono font-bold text-brand-bronze">
+                          {propertyAccess?.wifiPassword || "WelcomeToLuxeHaven2026"}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-brand-ivory border border-brand-stone space-y-3">
-                  <div className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
-                    <Wifi className="w-4 h-4 text-brand-bronze" />
-                    <span>{t.bookingPage.wifiDetails}</span>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-brand-stone space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-brand-taupe">Network (SSID)</span>
-                      <span className="font-bold text-brand-charcoal">LuxeHaven_Residence</span>
+                {propertyAccess?.renderedInstructions && (
+                  <div className="p-5 rounded-2xl bg-brand-ivory/60 border border-brand-stone space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-brand-bronze">
+                      Arrival &amp; Check-In Instructions
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-brand-taupe">Password</span>
-                      <span className="font-mono font-bold text-brand-bronze">WelcomeToLuxeHaven2026</span>
-                    </div>
+                    <pre className="whitespace-pre-wrap font-sans text-xs text-brand-charcoal leading-relaxed">
+                      {propertyAccess.renderedInstructions}
+                    </pre>
                   </div>
-                </div>
+                )}
               </div>
             ) : isPaid ? (
               <div className="p-5 sm:p-6 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-4 text-xs">
