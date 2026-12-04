@@ -42,16 +42,168 @@ export function getManagerEmails(): string[] {
   return Array.from(emails);
 }
 
-function getEventHeading(event: ManagerBookingEvent): { badge: string; subjectPrefix: string; color: string } {
+function escapeHtml(val: unknown): string {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildDetailRows(rows: Array<{ label: string; value: string; highlight?: boolean }>): string {
+  return rows
+    .map(
+      (row, idx) => `
+      <tr>
+        <td style="padding:10px 0; font-size:13px; color:#6E655B; ${
+          idx < rows.length - 1 ? "border-bottom:1px solid #EAE3D5;" : ""
+        }">${escapeHtml(row.label)}</td>
+        <td style="padding:10px 0; font-size:13px; text-align:right; font-weight:${
+          row.highlight ? "700" : "600"
+        }; color:${row.highlight ? "#76531E" : "#211D18"}; ${
+          idx < rows.length - 1 ? "border-bottom:1px solid #EAE3D5;" : ""
+        }">${row.value}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+function buildLuxeEmailLayout({
+  preheader,
+  eyebrow,
+  title,
+  badgeText,
+  badgeBg = "#DFBA69",
+  badgeColor = "#181511",
+  bodyHtml,
+}: {
+  preheader: string;
+  eyebrow: string;
+  title: string;
+  badgeText: string;
+  badgeBg?: string;
+  badgeColor?: string;
+  bodyHtml: string;
+}): string {
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#F5F0E6; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#211D18; -webkit-font-smoothing:antialiased;">
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">
+    ${escapeHtml(preheader)}
+  </div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F5F0E6; padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; width:100%; background-color:#FFFFFF; border-radius:20px; overflow:hidden; border:1px solid #E5DED1; box-shadow:0 16px 40px -12px rgba(33,29,24,0.12);">
+          <!-- Gold Hairline -->
+          <tr>
+            <td style="height:4px; background:linear-gradient(90deg, #76531E 0%, #DFBA69 50%, #76531E 100%); font-size:0; line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- Obsidian Luxury Header -->
+          <tr>
+            <td style="background-color:#1C1814; padding:28px 32px 26px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td>
+                    <div style="font-size:11px; font-weight:700; letter-spacing:3.2px; text-transform:uppercase; color:#DFBA69;">
+                      LUXE HAVEN &bull; MOROCCO
+                    </div>
+                    <div style="font-size:10px; letter-spacing:1.4px; text-transform:uppercase; color:#A89F91; margin-top:4px;">
+                      ${escapeHtml(eyebrow)}
+                    </div>
+                  </td>
+                  <td align="right" valign="top">
+                    <span style="display:inline-block; background-color:${badgeBg}; color:${badgeColor}; padding:5px 12px; border-radius:999px; font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
+                      ${escapeHtml(badgeText)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:18px 0 0; font-family:Georgia, 'Times New Roman', serif; font-size:24px; line-height:1.28; font-weight:700; color:#FAF7EF; letter-spacing:-0.3px;">
+                ${escapeHtml(title)}
+              </h1>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:30px 32px 26px; font-size:14px; line-height:1.65; color:#332D26;">
+              ${bodyHtml}
+            </td>
+          </tr>
+
+          <!-- Luxury Footer -->
+          <tr>
+            <td style="background-color:#FAF7EF; border-top:1px solid #EAE3D5; padding:22px 32px; text-align:center;">
+              <div style="font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#76531E;">
+                Luxe Haven Private Residences
+              </div>
+              <div style="font-size:12px; color:#6E655B; margin-top:6px;">
+                Agadir Bay &bull; Tamraght &bull; Taghazout &bull; Marrakech
+              </div>
+              <div style="font-size:12px; color:#6E655B; margin-top:8px;">
+                <a href="mailto:service@luxehaven.ma" style="color:#211D18; font-weight:600; text-decoration:none;">service@luxehaven.ma</a>
+                &nbsp;&bull;&nbsp;
+                <a href="tel:+212528813305" style="color:#211D18; font-weight:600; text-decoration:none;">+212528813305</a>
+                &nbsp;&bull;&nbsp;
+                <a href="${appUrl}" style="color:#76531E; font-weight:600; text-decoration:none;">luxehaven.ma</a>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function getEventHeading(event: ManagerBookingEvent): {
+  badge: string;
+  title: string;
+  subjectPrefix: string;
+  badgeBg: string;
+  badgeColor: string;
+} {
   switch (event) {
     case "new_booking":
-      return { badge: "New Direct Booking (24h Hold)", subjectPrefix: "New Booking", color: "#76531E" };
+      return {
+        badge: "New 24h Hold",
+        title: "New Direct Reservation Received",
+        subjectPrefix: "New Booking",
+        badgeBg: "#DFBA69",
+        badgeColor: "#181511",
+      };
     case "transfer_proof_uploaded":
-      return { badge: "Payment Proof Uploaded — Action Required", subjectPrefix: "Transfer Proof Uploaded", color: "#1d4ed8" };
+      return {
+        badge: "Action Required",
+        title: "Guest Uploaded Payment Proof",
+        subjectPrefix: "Transfer Proof Uploaded",
+        badgeBg: "#2563EB",
+        badgeColor: "#FFFFFF",
+      };
     case "booking_edited":
-      return { badge: "Reservation Modified by Guest", subjectPrefix: "Booking Edited", color: "#b45309" };
+      return {
+        badge: "Modified",
+        title: "Guest Updated Stay Details",
+        subjectPrefix: "Booking Edited",
+        badgeBg: "#D97706",
+        badgeColor: "#FFFFFF",
+      };
     case "booking_cancelled":
-      return { badge: "Reservation Cancelled by Guest", subjectPrefix: "Booking Cancelled", color: "#be123c" };
+      return {
+        badge: "Cancelled",
+        title: "Reservation Cancelled by Guest",
+        subjectPrefix: "Booking Cancelled",
+        badgeBg: "#E11D48",
+        badgeColor: "#FFFFFF",
+      };
   }
 }
 
@@ -66,7 +218,7 @@ export async function sendManagerBookingNotification(
   }
 
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
-  const { badge, subjectPrefix, color } = getEventHeading(event);
+  const { badge, title, subjectPrefix, badgeBg, badgeColor } = getEventHeading(event);
   const subject = `[Luxe Haven] ${subjectPrefix}: ${reservation.confirmationCode} — ${reservation.propertyName}`;
 
   const fullProofUrl =
@@ -74,45 +226,69 @@ export async function sendManagerBookingNotification(
       ? `${appUrl}${extra.proofUrl}`
       : extra?.proofUrl || "";
 
-  const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; background:#FAF7EF; padding:24px; color:#211D18;">
-      <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #E5DED1; border-radius:16px; overflow:hidden;">
-        <div style="background:#211D18; color:#DFBA69; padding:20px 24px;">
-          <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:0.85;">Luxe Haven Host Operations</div>
-          <h2 style="margin:6px 0 0; font-size:20px; color:#ffffff;">${badge}</h2>
-        </div>
+  const detailsTable = buildDetailRows([
+    { label: "Confirmation Code", value: `<span style="font-family:monospace; letter-spacing:0.5px;">${escapeHtml(reservation.confirmationCode)}</span>` },
+    { label: "Residence", value: escapeHtml(reservation.propertyName) },
+    { label: "Primary Guest", value: `${escapeHtml(reservation.guestFirstName)} ${escapeHtml(reservation.guestLastName)} (${reservation.numberOfGuests} guests)` },
+    {
+      label: "Guest Contact",
+      value: `<a href="mailto:${escapeHtml(reservation.guestEmail)}" style="color:#76531E; text-decoration:none;">${escapeHtml(reservation.guestEmail)}</a> &bull; ${escapeHtml(reservation.guestPhone)}`,
+    },
+    { label: "Check-In / Out", value: `${escapeHtml(reservation.checkInDate)} &rarr; ${escapeHtml(reservation.checkOutDate)} (${reservation.numberOfNights} nights)` },
+    { label: "Total Stay Amount", value: `${Number(reservation.totalPriceMad || 0).toLocaleString()} MAD`, highlight: true },
+    { label: "Booking & Payment", value: `${escapeHtml(reservation.bookingStatus)} / ${escapeHtml(reservation.paymentStatus)}` },
+  ]);
 
-        <div style="padding:24px; font-size:14px; line-height:1.6;">
-          <div style="display:inline-block; background:${color}; color:#ffffff; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:bold; text-transform:uppercase; margin-bottom:16px;">
-            ${reservation.confirmationCode}
-          </div>
-
-          <table style="width:100%; border-collapse:collapse; font-size:13px;">
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Property</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.propertyName}</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Guest</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.guestFirstName} ${reservation.guestLastName} (${reservation.numberOfGuests} guests)</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Guest Contact</td><td style="padding:8px 0; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.guestEmail} • ${reservation.guestPhone}</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Stay Dates</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.checkInDate} → ${reservation.checkOutDate} (${reservation.numberOfNights} nights)</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Total Amount</td><td style="padding:8px 0; font-weight:bold; color:#76531E; text-align:right; border-bottom:1px solid #f0ebe1;">${Number(reservation.totalPriceMad || 0).toLocaleString()} MAD</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359;">Status</td><td style="padding:8px 0; font-weight:bold; text-align:right;">${reservation.bookingStatus} / ${reservation.paymentStatus}</td></tr>
-          </table>
-
-          ${extra?.transferRef ? `<p style="margin:14px 0 0; font-size:13px;"><strong>Transfer Reference:</strong> ${extra.transferRef}</p>` : ""}
-          ${extra?.summaryNote ? `<p style="margin:10px 0 0; font-size:13px; color:#4b453e;">${extra.summaryNote}</p>` : ""}
-          ${
-            fullProofUrl
-              ? `<div style="margin-top:16px;"><a href="${fullProofUrl}" style="display:inline-block; background:#1d4ed8; color:#ffffff; text-decoration:none; padding:10px 16px; border-radius:10px; font-size:13px; font-weight:bold;">View Uploaded Payment Proof</a></div>`
-              : ""
-          }
-
-          <div style="margin-top:22px; padding-top:16px; border-top:1px solid #E5DED1;">
-            <a href="${appUrl}/admin/reservations" style="display:inline-block; background:#211D18; color:#DFBA69; text-decoration:none; padding:11px 18px; border-radius:999px; font-size:13px; font-weight:bold;">
-              Open Admin Reservations
-            </a>
-          </div>
-        </div>
-      </div>
+  const bodyHtml = `
+    <p style="margin:0 0 18px;">Hello Team, a reservation update has been recorded in <strong>Luxe Haven Host Ops</strong>:</p>
+    <div style="background-color:#FAF7EF; border:1px solid #E5DED1; border-radius:14px; padding:16px 20px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        ${detailsTable}
+      </table>
     </div>
+    ${
+      extra?.transferRef
+        ? `<div style="margin-top:16px; padding:12px 16px; background-color:#FFFDF8; border-left:3px solid #DFBA69; border-radius:6px; font-size:13px;">
+             <strong>Guest Transfer Reference:</strong> <span style="font-family:monospace;">${escapeHtml(extra.transferRef)}</span>
+           </div>`
+        : ""
+    }
+    ${
+      extra?.summaryNote
+        ? `<div style="margin-top:16px; padding:12px 16px; background-color:#FFF5F5; border-left:3px solid #E11D48; border-radius:6px; font-size:13px; color:#881337;">
+             ${escapeHtml(extra.summaryNote)}
+           </div>`
+        : ""
+    }
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
+      <tr>
+        ${
+          fullProofUrl
+            ? `<td style="padding-right:10px;">
+                 <a href="${escapeHtml(fullProofUrl)}" style="display:inline-block; background-color:#1D4ED8; color:#FFFFFF; text-decoration:none; padding:12px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+                   View Payment Proof
+                 </a>
+               </td>`
+            : ""
+        }
+        <td>
+          <a href="${appUrl}/admin/reservations" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:12px 22px; border-radius:999px; font-size:13px; font-weight:700;">
+            Open Admin Reservations
+          </a>
+        </td>
+      </tr>
+    </table>
   `;
+
+  const html = buildLuxeEmailLayout({
+    preheader: `${badge}: ${reservation.confirmationCode} — ${reservation.propertyName}`,
+    eyebrow: "Host Operations Alert",
+    title,
+    badgeText: badge,
+    badgeBg,
+    badgeColor,
+    bodyHtml,
+  });
 
   const text = [
     `${badge} — ${reservation.confirmationCode}`,
@@ -177,7 +353,7 @@ async function deliverEmail({
     }
   }
 
-  // 2. SMTP via Nodemailer (e.g. CapConnect mail.luxehaven.ma or Gmail SMTP)
+  // 2. SMTP via Nodemailer (CapConnect mail.luxehaven.ma)
   const smtpHost = process.env.SMTP_HOST;
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
@@ -215,6 +391,85 @@ async function deliverEmail({
 }
 
 /**
+ * Automated email sent to the guest from service@luxehaven.ma right after
+ * placing a 24h bank transfer hold, with RIB/IBAN & proof upload link.
+ */
+export async function sendGuestBookingReceivedEmail(
+  reservation: Reservation
+): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
+  const guestEmail = String(reservation.guestEmail || "").trim();
+  if (!guestEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+    return { sent: false, recipients: [], reason: "Invalid guest email" };
+  }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
+  const stayPassUrl = `${appUrl}/booking/${reservation.confirmationCode}`;
+  const subject = `[Luxe Haven] Dates Held (24h) — Bank Transfer Instructions (${reservation.confirmationCode})`;
+
+  const bankRows = buildDetailRows([
+    { label: "Amount Due", value: `${Number(reservation.totalPriceMad || 0).toLocaleString()} MAD`, highlight: true },
+    { label: "Beneficiary", value: escapeHtml(BANK_TRANSFER_INFO.beneficiary) },
+    { label: "Bank & Agency", value: escapeHtml(BANK_TRANSFER_INFO.bankName) },
+    { label: "RIB (Morocco)", value: `<span style="font-family:monospace;">${escapeHtml(BANK_TRANSFER_INFO.rib)}</span>` },
+    { label: "IBAN (SWIFT: " + escapeHtml(BANK_TRANSFER_INFO.swift) + ")", value: `<span style="font-family:monospace;">${escapeHtml(BANK_TRANSFER_INFO.iban)}</span>` },
+    { label: "Transfer Reference", value: `<span style="font-family:monospace; color:#76531E;">${escapeHtml(reservation.confirmationCode)}</span>` },
+  ]);
+
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">Dear <strong>${escapeHtml(reservation.guestFirstName)} ${escapeHtml(reservation.guestLastName)}</strong>,</p>
+    <p style="margin:0 0 18px;">
+      Thank you for choosing <strong>Luxe Haven</strong>. Your dates at <strong>${escapeHtml(reservation.propertyName)}</strong>
+      (<strong>${escapeHtml(reservation.checkInDate)}</strong> &rarr; <strong>${escapeHtml(reservation.checkOutDate)}</strong>) are exclusively held for the next <strong>24 hours</strong>.
+    </p>
+
+    <div style="background-color:#FAF7EF; border:1px solid #E5DED1; border-radius:14px; padding:16px 20px; margin-bottom:18px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:#76531E; margin-bottom:6px;">
+        Direct Bank Transfer Coordinates
+      </div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        ${bankRows}
+      </table>
+    </div>
+
+    <div style="background-color:#FFFBEB; border:1px solid #FDE68A; border-radius:12px; padding:14px 18px; font-size:13px; color:#78350F;">
+      <strong>Next Step:</strong> After completing your bank transfer, upload your receipt (PDF or screenshot) on your Guest Stay Pass so our concierge team can verify your payment and confirm your reservation.
+    </div>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
+      <tr>
+        <td>
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:999px; font-size:13px; font-weight:700;">
+            Upload Transfer Proof &amp; View Stay Pass
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = buildLuxeEmailLayout({
+    preheader: `Your dates at ${reservation.propertyName} are held for 24 hours. Upload your transfer proof to confirm.`,
+    eyebrow: "Reservation Hold • 24 Hours",
+    title: "Complete Your Bank Transfer",
+    badgeText: reservation.confirmationCode,
+    bodyHtml,
+  });
+
+  const text = [
+    `Dear ${reservation.guestFirstName} ${reservation.guestLastName},`,
+    `Your dates at ${reservation.propertyName} (${reservation.checkInDate} -> ${reservation.checkOutDate}) are held for 24 hours.`,
+    `Amount Due: ${reservation.totalPriceMad} MAD`,
+    `Beneficiary: ${BANK_TRANSFER_INFO.beneficiary} (${BANK_TRANSFER_INFO.bankName})`,
+    `RIB: ${BANK_TRANSFER_INFO.rib}`,
+    `IBAN: ${BANK_TRANSFER_INFO.iban} (SWIFT: ${BANK_TRANSFER_INFO.swift})`,
+    `Reference: ${reservation.confirmationCode}`,
+    ``,
+    `Upload your transfer proof document here to confirm your booking: ${stayPassUrl}`,
+  ].join("\n");
+
+  return deliverEmail({ to: [guestEmail], subject, html, text });
+}
+
+/**
  * Automated email sent to the guest when Admin confirms their bank transfer.
  * Instructs the guest to send all guests' ID/Passport documents via WhatsApp
  * before receiving private check-in details.
@@ -235,47 +490,64 @@ export async function sendGuestBookingConfirmedEmail(
 
   const subject = `[Luxe Haven] Booking Confirmed (${reservation.confirmationCode}) — Send Guest Documents via WhatsApp`;
 
-  const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; background:#FAF7EF; padding:24px; color:#211D18;">
-      <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #E5DED1; border-radius:16px; overflow:hidden;">
-        <div style="background:#211D18; color:#DFBA69; padding:22px 24px;">
-          <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:0.85;">Luxe Haven Morocco</div>
-          <h2 style="margin:6px 0 0; font-size:20px; color:#ffffff;">Your Reservation Is Confirmed!</h2>
-        </div>
+  const stayRows = buildDetailRows([
+    { label: "Confirmation Code", value: `<span style="font-family:monospace;">${escapeHtml(reservation.confirmationCode)}</span>` },
+    { label: "Residence", value: escapeHtml(reservation.propertyName) },
+    { label: "Check-In", value: `${escapeHtml(reservation.checkInDate)} (from 15:00)` },
+    { label: "Check-Out", value: `${escapeHtml(reservation.checkOutDate)} (by 11:00)` },
+    { label: "Guests", value: `${reservation.numberOfGuests} guest(s)` },
+    { label: "Payment Status", value: `<span style="color:#059669;">Verified &amp; Confirmed</span>` },
+  ]);
 
-        <div style="padding:24px; font-size:14px; line-height:1.6;">
-          <p style="margin-top:0;">Dear <strong>${reservation.guestFirstName} ${reservation.guestLastName}</strong>,</p>
-          <p>We have verified your bank transfer and your stay at <strong>${reservation.propertyName}</strong> is officially <strong>confirmed</strong>.</p>
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">Dear <strong>${escapeHtml(reservation.guestFirstName)} ${escapeHtml(reservation.guestLastName)}</strong>,</p>
+    <p style="margin:0 0 18px;">
+      We are pleased to confirm that your bank transfer has been verified and your stay at <strong>${escapeHtml(reservation.propertyName)}</strong> is officially <strong>confirmed</strong>.
+    </p>
 
-          <table style="width:100%; border-collapse:collapse; font-size:13px; margin:16px 0;">
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Confirmation Code</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.confirmationCode}</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Check-in</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.checkInDate} (from 15:00)</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359; border-bottom:1px solid #f0ebe1;">Check-out</td><td style="padding:8px 0; font-weight:bold; text-align:right; border-bottom:1px solid #f0ebe1;">${reservation.checkOutDate} (by 11:00)</td></tr>
-            <tr><td style="padding:8px 0; color:#6b6359;">Guests</td><td style="padding:8px 0; font-weight:bold; text-align:right;">${reservation.numberOfGuests} guest(s)</td></tr>
-          </table>
-
-          <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:12px; padding:16px; margin:18px 0;">
-            <div style="font-weight:bold; color:#92400E; margin-bottom:6px;">Required Next Step to Receive Check-In Details</div>
-            <p style="margin:0 0 10px; font-size:13px; color:#78350F;">
-              In accordance with Moroccan hospitality regulations, please send <strong>photos/scans of all guests' IDs or Passports</strong> (and marriage certificate if applicable for Moroccan mixed groups) to our confirmation WhatsApp number below.
-            </p>
-            <p style="margin:0; font-size:13px; color:#78350F;">
-              Once our team verifies all guest documents, your private <strong>check-in details, lockbox PIN, and Wi-Fi credentials</strong> will be unlocked and sent to you.
-            </p>
-          </div>
-
-          <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
-            <a href="${whatsappUrl}" style="display:inline-block; background:#059669; color:#ffffff; text-decoration:none; padding:12px 18px; border-radius:999px; font-size:13px; font-weight:bold; margin-right:8px;">
-              Send Guest Documents on WhatsApp (+${BANK_TRANSFER_INFO.whatsappNumber})
-            </a>
-            <a href="${stayPassUrl}" style="display:inline-block; background:#211D18; color:#DFBA69; text-decoration:none; padding:12px 18px; border-radius:999px; font-size:13px; font-weight:bold;">
-              Open Your Guest Stay Pass
-            </a>
-          </div>
-        </div>
-      </div>
+    <div style="background-color:#FAF7EF; border:1px solid #E5DED1; border-radius:14px; padding:16px 20px; margin-bottom:18px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        ${stayRows}
+      </table>
     </div>
+
+    <div style="background-color:#ECFDF5; border:1px solid #A7F3D0; border-radius:14px; padding:16px 20px; font-size:13px; color:#064E3B;">
+      <div style="font-size:13px; font-weight:700; color:#065F46; margin-bottom:6px;">
+        Required Before Check-In: Send All Guests&apos; Documents on WhatsApp
+      </div>
+      <p style="margin:0 0 8px;">
+        In compliance with Moroccan hospitality regulations, please send clear photos or scans of <strong>all guests&apos; IDs or Passports</strong> (and a marriage certificate if applicable for Moroccan mixed groups) to our confirmation WhatsApp number.
+      </p>
+      <p style="margin:0;">
+        Once our concierge team verifies your documents, your private <strong>check-in guide, lockbox PIN, and Wi-Fi credentials</strong> will be unlocked immediately.
+      </p>
+    </div>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
+      <tr>
+        <td style="padding-right:10px; padding-bottom:8px;">
+          <a href="${whatsappUrl}" style="display:inline-block; background-color:#059669; color:#FFFFFF; text-decoration:none; padding:13px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+            Send Guest Docs on WhatsApp (+${BANK_TRANSFER_INFO.whatsappNumber})
+          </a>
+        </td>
+        <td style="padding-bottom:8px;">
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+            Open Stay Pass
+          </a>
+        </td>
+      </tr>
+    </table>
   `;
+
+  const html = buildLuxeEmailLayout({
+    preheader: `Your stay ${reservation.confirmationCode} is confirmed! Send guest IDs on WhatsApp to unlock check-in details.`,
+    eyebrow: "Booking Confirmation",
+    title: "Your Reservation Is Confirmed",
+    badgeText: "Confirmed",
+    badgeBg: "#059669",
+    badgeColor: "#FFFFFF",
+    bodyHtml,
+  });
 
   const text = [
     `Dear ${reservation.guestFirstName} ${reservation.guestLastName},`,
@@ -308,90 +580,39 @@ export async function sendGuestCheckInUnlockedEmail(
   const stayPassUrl = `${appUrl}/booking/${reservation.confirmationCode}`;
   const subject = `[Luxe Haven] Check-In Details Unlocked — ${reservation.confirmationCode}`;
 
-  const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; background:#FAF7EF; padding:24px; color:#211D18;">
-      <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #E5DED1; border-radius:16px; overflow:hidden;">
-        <div style="background:#211D18; color:#DFBA69; padding:22px 24px;">
-          <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:0.85;">Luxe Haven Morocco</div>
-          <h2 style="margin:6px 0 0; font-size:20px; color:#ffffff;">Your Check-In Details Are Now Unlocked</h2>
-        </div>
-        <div style="padding:24px; font-size:14px; line-height:1.6;">
-          <p style="margin-top:0;">Dear <strong>${reservation.guestFirstName} ${reservation.guestLastName}</strong>,</p>
-          <p>Thank you for providing your guest documents! Your private access instructions, lockbox PIN, and Wi-Fi credentials for <strong>${reservation.propertyName}</strong> are now unlocked on your Guest Stay Pass.</p>
-          <div style="margin-top:20px;">
-            <a href="${stayPassUrl}" style="display:inline-block; background:#211D18; color:#DFBA69; text-decoration:none; padding:12px 20px; border-radius:999px; font-size:13px; font-weight:bold;">
-              View Check-In Details & Stay Pass
-            </a>
-          </div>
-        </div>
-      </div>
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">Dear <strong>${escapeHtml(reservation.guestFirstName)} ${escapeHtml(reservation.guestLastName)}</strong>,</p>
+    <p style="margin:0 0 18px;">
+      Thank you for completing your guest document verification. We look forward to welcoming you to <strong>${escapeHtml(reservation.propertyName)}</strong> on <strong>${escapeHtml(reservation.checkInDate)}</strong> (check-in from <strong>15:00</strong>).
+    </p>
+
+    <div style="background-color:#FAF7EF; border:1px solid #DFBA69; border-radius:14px; padding:18px 20px; font-size:13px;">
+      <div style="font-weight:700; color:#76531E; margin-bottom:4px;">Your Private Arrival Pass Is Ready</div>
+      <div style="color:#4B453E;">Your smart lockbox PIN code, Wi-Fi credentials, and residence arrival instructions are now unlocked on your digital Stay Pass.</div>
     </div>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
+      <tr>
+        <td>
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:999px; font-size:13px; font-weight:700;">
+            View Lockbox PIN &amp; Check-In Guide
+          </a>
+        </td>
+      </tr>
+    </table>
   `;
+
+  const html = buildLuxeEmailLayout({
+    preheader: `Your lockbox PIN, Wi-Fi, and arrival guide for ${reservation.propertyName} are now unlocked.`,
+    eyebrow: "Arrival & Access Ready",
+    title: "Your Check-In Details Are Unlocked",
+    badgeText: "Ready for Arrival",
+    badgeBg: "#DFBA69",
+    badgeColor: "#181511",
+    bodyHtml,
+  });
 
   const text = `Dear ${reservation.guestFirstName} ${reservation.guestLastName},\nYour guest documents are verified! Your check-in details for ${reservation.propertyName} (${reservation.confirmationCode}) are now unlocked here:\n${stayPassUrl}`;
-
-  return deliverEmail({ to: [guestEmail], subject, html, text });
-}
-
-/**
- * Automated email sent to the guest from service@luxehaven.ma right after
- * placing a 24h bank transfer hold, with RIB/IBAN & proof upload link.
- */
-export async function sendGuestBookingReceivedEmail(
-  reservation: Reservation
-): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
-  const guestEmail = String(reservation.guestEmail || "").trim();
-  if (!guestEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
-    return { sent: false, recipients: [], reason: "Invalid guest email" };
-  }
-
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
-  const stayPassUrl = `${appUrl}/booking/${reservation.confirmationCode}`;
-  const subject = `[Luxe Haven] Dates Held (24h) — Complete Bank Transfer (${reservation.confirmationCode})`;
-
-  const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; background:#FAF7EF; padding:24px; color:#211D18;">
-      <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #E5DED1; border-radius:16px; overflow:hidden;">
-        <div style="background:#211D18; color:#DFBA69; padding:22px 24px;">
-          <div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:0.85;">Luxe Haven Morocco</div>
-          <h2 style="margin:6px 0 0; font-size:20px; color:#ffffff;">Your Dates Are Held for 24 Hours</h2>
-        </div>
-
-        <div style="padding:24px; font-size:14px; line-height:1.6;">
-          <p style="margin-top:0;">Dear <strong>${reservation.guestFirstName} ${reservation.guestLastName}</strong>,</p>
-          <p>Thank you for reserving <strong>${reservation.propertyName}</strong> (${reservation.checkInDate} → ${reservation.checkOutDate}).</p>
-
-          <div style="background:#FAF7EF; border:1px solid #E5DED1; border-radius:12px; padding:16px; margin:16px 0; font-size:13px;">
-            <div><strong>Amount Due:</strong> ${Number(reservation.totalPriceMad || 0).toLocaleString()} MAD</div>
-            <div><strong>Beneficiary:</strong> ${BANK_TRANSFER_INFO.beneficiary} (${BANK_TRANSFER_INFO.bankName})</div>
-            <div><strong>RIB:</strong> <span style="font-family:monospace;">${BANK_TRANSFER_INFO.rib}</span></div>
-            <div><strong>IBAN:</strong> <span style="font-family:monospace;">${BANK_TRANSFER_INFO.iban}</span> (SWIFT: ${BANK_TRANSFER_INFO.swift})</div>
-            <div><strong>Transfer Reference:</strong> <span style="font-family:monospace;">${reservation.confirmationCode}</span></div>
-          </div>
-
-          <p style="font-size:13px;">After completing your bank transfer, please upload your transfer receipt document on your Guest Stay Pass so we can confirm your booking:</p>
-
-          <div style="margin-top:18px;">
-            <a href="${stayPassUrl}" style="display:inline-block; background:#211D18; color:#DFBA69; text-decoration:none; padding:12px 20px; border-radius:999px; font-size:13px; font-weight:bold;">
-              Upload Transfer Proof on Stay Pass
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const text = [
-    `Dear ${reservation.guestFirstName} ${reservation.guestLastName},`,
-    `Your dates at ${reservation.propertyName} (${reservation.checkInDate} -> ${reservation.checkOutDate}) are held for 24 hours.`,
-    `Amount Due: ${reservation.totalPriceMad} MAD`,
-    `Beneficiary: ${BANK_TRANSFER_INFO.beneficiary} (${BANK_TRANSFER_INFO.bankName})`,
-    `RIB: ${BANK_TRANSFER_INFO.rib}`,
-    `IBAN: ${BANK_TRANSFER_INFO.iban} (SWIFT: ${BANK_TRANSFER_INFO.swift})`,
-    `Reference: ${reservation.confirmationCode}`,
-    ``,
-    `Upload your transfer proof document here to confirm your booking: ${stayPassUrl}`,
-  ].join("\n");
 
   return deliverEmail({ to: [guestEmail], subject, html, text });
 }
