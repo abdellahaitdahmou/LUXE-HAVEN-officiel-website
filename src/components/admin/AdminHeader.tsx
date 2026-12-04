@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { BrandLogo } from "../brand/BrandLogo";
 import { LanguageSwitcher } from "../layout/LanguageSwitcher";
-import { RefreshCw, UserCheck, ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { RefreshCw, UserCheck, ChevronDown, LogOut, Menu, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 export type AdminRole = "admin" | "ops" | "owner";
 
@@ -13,6 +13,8 @@ interface AdminHeaderProps {
   onSyncHostaway?: () => Promise<void>;
   mobileNavOpen?: boolean;
   onToggleMobileNav?: () => void;
+  desktopSidebarOpen?: boolean;
+  onToggleDesktopSidebar?: () => void;
 }
 
 export function AdminHeader({
@@ -21,6 +23,8 @@ export function AdminHeader({
   onSyncHostaway,
   mobileNavOpen = false,
   onToggleMobileNav,
+  desktopSidebarOpen = true,
+  onToggleDesktopSidebar,
 }: AdminHeaderProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
@@ -89,6 +93,31 @@ export function AdminHeader({
             aria-label="Toggle admin navigation"
           >
             {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        )}
+        {onToggleDesktopSidebar && (
+          <button
+            type="button"
+            onClick={onToggleDesktopSidebar}
+            title={desktopSidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            className={`hidden lg:inline-flex items-center gap-1.5 px-3 h-10 min-h-[40px] rounded-xl border text-xs font-semibold transition-all ${
+              desktopSidebarOpen
+                ? "border-brand-stone bg-white text-brand-charcoal hover:bg-brand-stoneLight"
+                : "border-brand-bronze/40 bg-brand-charcoal text-brand-gold hover:bg-brand-bronze hover:text-white shadow-xs"
+            }`}
+            aria-label={desktopSidebarOpen ? "Hide sidebar" : "Show sidebar"}
+          >
+            {desktopSidebarOpen ? (
+              <>
+                <PanelLeftClose className="w-4 h-4 text-brand-bronze" />
+                <span>Hide Menu</span>
+              </>
+            ) : (
+              <>
+                <PanelLeftOpen className="w-4 h-4" />
+                <span>Show Menu</span>
+              </>
+            )}
           </button>
         )}
         <BrandLogo variant="light" size="sm" withLink={true} />

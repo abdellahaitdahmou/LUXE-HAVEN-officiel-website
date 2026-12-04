@@ -9,6 +9,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [currentRole, setCurrentRole] = useState<AdminRole>("admin");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
 
   // Login screen renders without the dashboard chrome
   if (pathname === "/admin/login") {
@@ -22,6 +23,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         onRoleChange={(newRole) => setCurrentRole(newRole)}
         mobileNavOpen={mobileNavOpen}
         onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)}
+        desktopSidebarOpen={desktopSidebarOpen}
+        onToggleDesktopSidebar={() => setDesktopSidebarOpen((prev) => !prev)}
       />
 
       <div className="flex-1 flex overflow-hidden">
@@ -29,8 +32,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           currentRole={currentRole}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
+          desktopOpen={desktopSidebarOpen}
+          onToggleDesktop={() => setDesktopSidebarOpen((prev) => !prev)}
         />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8 transition-all duration-300">
           {children}
         </main>
       </div>
