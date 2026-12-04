@@ -95,6 +95,7 @@ export interface TransferProofInfo {
   transferRef: string | null;
   submittedAt: string | null;
   rejectedReason: string | null;
+  docsVerified: boolean;
 }
 
 export function extractTransferProofInfo(internalNotes?: string): TransferProofInfo {
@@ -108,6 +109,7 @@ export function extractTransferProofInfo(internalNotes?: string): TransferProofI
   const transferRef = refMatches.length > 0 ? refMatches[refMatches.length - 1][1].trim() : null;
   const submittedAt = timeMatches.length > 0 ? timeMatches[timeMatches.length - 1][1].trim() : null;
   const rejectedReason = rejectMatches.length > 0 ? rejectMatches[rejectMatches.length - 1][1].trim() : null;
+  const docsVerified = notes.includes("Guest Docs Verified:");
 
-  return { proofUrl, transferRef, submittedAt, rejectedReason };
+  return { proofUrl, transferRef, submittedAt, rejectedReason, docsVerified };
 }

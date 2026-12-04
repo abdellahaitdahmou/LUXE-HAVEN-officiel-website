@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
+import {
+  sendGuestBookingConfirmedEmail,
+  sendGuestCheckInUnlockedEmail,
+} from "@/lib/notifications/managerEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +14,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { reservationId, decision, reason } = body || {};
 
-    if (!reservationId || !["confirm", "reject"].includes(String(decision))) {
+    if (!reservationId || !["confirm", "reject", "verify_docs"].includes(String(decision))) {
       return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
     }
 
@@ -20,7 +24,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (reservation.bookingStatus === "cancelled") {
-      return NextResponse.json({ error: "Cannot confirm a cancelled reservation" }, { status: 400 });
+      return NextResponse.json({ error: "Cannot update a cancelled reservation" }, { status: 400 });
     }
 
     const nowIso = new Date().toISOString();
@@ -39,9 +43,43 @@ export async function POST(req: NextRequest) {
         internalNotes: nextNotes,
       });
 
+      if (updated) {
+        await sendGuestBookingConfirmedEmail(updated).catch((err) =>
+          console.error("Guest confirmation email error:", err)
+        );
+      }
+
       return NextResponse.json({
         status: "success",
-        message: "Bank transfer verified and booking confirmed.",
+        message:
+          "Bank transfer verified & booking confirmed. Automated confirmation email sent to guest with WhatsApp document instructions.",
+        reservation: updated,
+      });
+    }
+
+    if (decision === "verify_docs") {
+      const nextNotes = [
+        reservation.internalNotes || "",
+        `Guest Docs Verified: ${nowIso}`,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+
+      const { reservation: updated } = db.updateReservationDetails(reservation.id, {
+        bookingStatus: "confirmed",
+        paymentStatus: "paid",
+        internalNotes: nextNotes,
+      });
+
+      if (updated) {
+        await sendGuestCheckInUnlockedEmail(updated).catch((err) =>
+          console.error("Guest check-in unlock email error:", err)
+        );
+      }
+
+      return NextResponse.json({
+        status: "success",
+        message: "Guest documents verified! Check-in details are now unlocked and sent to the guest.",
         reservation: updated,
       });
     }

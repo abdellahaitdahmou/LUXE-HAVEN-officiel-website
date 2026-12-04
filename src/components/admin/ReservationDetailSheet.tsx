@@ -32,7 +32,7 @@ export function ReservationDetailSheet({
   const proofInfo = extractTransferProofInfo(reservation.internalNotes);
   const isImageProof = Boolean(proofInfo.proofUrl && /\.(jpg|jpeg|png|webp)$/i.test(proofInfo.proofUrl));
 
-  const handleTransferDecision = async (decision: "confirm" | "reject") => {
+  const handleTransferDecision = async (decision: "confirm" | "reject" | "verify_docs") => {
     setIsVerifyingTransfer(true);
     setTransferNotice(null);
     try {
@@ -50,8 +50,8 @@ export function ReservationDetailSheet({
         if (onStatusUpdate) {
           onStatusUpdate(
             reservation.id,
-            decision === "confirm" ? "confirmed" : "pending",
-            decision === "confirm" ? "paid" : "unpaid"
+            decision === "reject" ? "pending" : "confirmed",
+            decision === "reject" ? "unpaid" : "paid"
           );
         }
       }
@@ -230,7 +230,7 @@ export function ReservationDetailSheet({
           )}
 
           {/* Bank Transfer Proof & Verification */}
-          {!isOwner && (proofInfo.proofUrl || proofInfo.transferRef || (reservation.paymentStatus !== "paid" && reservation.bookingStatus !== "cancelled")) && (
+          {!isOwner && (proofInfo.proofUrl || proofInfo.transferRef || reservation.bookingStatus !== "cancelled") && (
             <div className="space-y-3">
               <h4 className="text-xs uppercase tracking-wider font-bold text-brand-taupe flex items-center gap-1.5">
                 <Landmark className="w-3.5 h-3.5 text-brand-bronze" />
@@ -303,6 +303,27 @@ export function ReservationDetailSheet({
                         className="px-3 min-h-[40px] rounded-xl border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 font-semibold transition-colors disabled:opacity-50"
                       >
                         Reject
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {reservation.paymentStatus === "paid" && reservation.bookingStatus !== "cancelled" && (
+                  <div className="pt-2 border-t border-brand-stone/60 space-y-2">
+                    {proofInfo.docsVerified ? (
+                      <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Guest WhatsApp Documents Verified • Check-In Details Unlocked</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isVerifyingTransfer}
+                        onClick={() => handleTransferDecision("verify_docs")}
+                        className="w-full min-h-[40px] rounded-xl bg-brand-charcoal hover:bg-brand-black text-brand-gold font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{isVerifyingTransfer ? "Saving..." : "Verify Guest Docs & Unlock Check-In"}</span>
                       </button>
                     )}
                   </div>

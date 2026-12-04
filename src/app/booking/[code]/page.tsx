@@ -223,8 +223,12 @@ export default function BookingGuestPassPage() {
   const isCancelled = reservation.bookingStatus === "cancelled";
   const isPaid = reservation.paymentStatus === "paid";
   const proofInfo = extractTransferProofInfo(reservation.internalNotes);
+  const docsVerified = proofInfo.docsVerified;
   const whatsappHref = `https://wa.me/${BANK_TRANSFER_INFO.whatsappNumber}?text=${encodeURIComponent(
     `Hello Luxe Haven, here is my booking ${reservation.confirmationCode} (${reservation.propertyName}) for ${reservation.checkInDate} to ${reservation.checkOutDate}.`
+  )}`;
+  const whatsappDocsHref = `https://wa.me/${BANK_TRANSFER_INFO.whatsappNumber}?text=${encodeURIComponent(
+    `Hello Luxe Haven, my booking ${reservation.confirmationCode} (${reservation.propertyName}) is confirmed. Here are the ID/Passport documents for all ${reservation.numberOfGuests} guest(s):`
   )}`;
 
   return (
@@ -578,16 +582,22 @@ export default function BookingGuestPassPage() {
               </h2>
               <span
                 className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
-                  isPaid
+                  isPaid && docsVerified
                     ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : isPaid
+                    ? "bg-blue-50 text-blue-800 border-blue-200"
                     : "bg-amber-50 text-amber-800 border-amber-200"
                 }`}
               >
-                {isPaid ? "Unlocked for Guest" : "Locked (Pending Transfer Verification)"}
+                {isPaid && docsVerified
+                  ? "Unlocked for Guest"
+                  : isPaid
+                  ? "Action Required • Send Guest Docs on WhatsApp"
+                  : "Locked (Pending Transfer Verification)"}
               </span>
             </div>
 
-            {isPaid ? (
+            {isPaid && docsVerified ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
                 <div className="p-5 rounded-2xl bg-brand-ivory border border-brand-stone space-y-3">
                   <div className="font-bold text-sm text-brand-charcoal flex items-center gap-2">
@@ -622,6 +632,36 @@ export default function BookingGuestPassPage() {
                   </div>
                 </div>
               </div>
+            ) : isPaid ? (
+              <div className="p-5 sm:p-6 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-4 text-xs">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-bold text-sm text-emerald-950">
+                      Booking Confirmed — Send All Guests&apos; Documents via WhatsApp
+                    </div>
+                    <p className="text-emerald-900 leading-relaxed">
+                      Your payment is verified! To receive your private <strong>check-in details, lockbox PIN, and Wi-Fi credentials</strong>, please send photos of <strong>all guests&apos; IDs / Passports</strong> (and marriage certificate if applicable for Moroccan mixed groups) to our confirmation WhatsApp number.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <span className="text-[11px] font-semibold text-emerald-900">
+                    WhatsApp Concierge: +{BANK_TRANSFER_INFO.whatsappNumber}
+                  </span>
+                  <a
+                    href={whatsappDocsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-5 h-[44px] min-h-[44px] rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Send Guest Documents on WhatsApp</span>
+                  </a>
+                </div>
+              </div>
             ) : (
               <div className="p-6 rounded-2xl bg-brand-ivory/80 border border-brand-stone text-center space-y-2 text-xs">
                 <Lock className="w-6 h-6 text-brand-bronze mx-auto" />
@@ -629,7 +669,7 @@ export default function BookingGuestPassPage() {
                   Smart Lockbox PIN & WiFi Credentials Protected
                 </div>
                 <p className="text-brand-taupe max-w-md mx-auto">
-                  Private door access codes and WiFi credentials unlock automatically once our team verifies your bank transfer.
+                  Private door access codes and WiFi credentials unlock once your bank transfer is confirmed and all guest IDs are verified via WhatsApp.
                 </p>
               </div>
             )}
