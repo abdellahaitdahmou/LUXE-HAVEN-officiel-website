@@ -120,7 +120,7 @@ function buildLuxeEmailLayout({
                     </div>
                   </td>
                   <td align="right" valign="top">
-                    <span style="display:inline-block; background-color:${badgeBg}; color:${badgeColor}; padding:5px 12px; border-radius:999px; font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
+                    <span style="display:inline-block; background-color:${badgeBg}; color:${badgeColor}; padding:5px 12px; border-radius:6px; font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">
                       ${escapeHtml(badgeText)}
                     </span>
                   </td>
@@ -266,14 +266,14 @@ export async function sendManagerBookingNotification(
         ${
           fullProofUrl
             ? `<td style="padding-right:10px;">
-                 <a href="${escapeHtml(fullProofUrl)}" style="display:inline-block; background-color:#1D4ED8; color:#FFFFFF; text-decoration:none; padding:12px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+                 <a href="${escapeHtml(fullProofUrl)}" style="display:inline-block; background-color:#1D4ED8; color:#FFFFFF; text-decoration:none; padding:12px 20px; border-radius:8px; font-size:13px; font-weight:700;">
                    View Payment Proof
                  </a>
                </td>`
             : ""
         }
         <td>
-          <a href="${appUrl}/admin/reservations" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:12px 22px; border-radius:999px; font-size:13px; font-weight:700;">
+          <a href="${appUrl}/admin/reservations" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:12px 22px; border-radius:8px; font-size:13px; font-weight:700;">
             Open Admin Reservations
           </a>
         </td>
@@ -439,7 +439,7 @@ export async function sendGuestBookingReceivedEmail(
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
       <tr>
         <td>
-          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:999px; font-size:13px; font-weight:700;">
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:8px; font-size:13px; font-weight:700;">
             Upload Transfer Proof &amp; View Stay Pass
           </a>
         </td>
@@ -527,12 +527,12 @@ export async function sendGuestBookingConfirmedEmail(
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
       <tr>
         <td style="padding-right:10px; padding-bottom:8px;">
-          <a href="${whatsappUrl}" style="display:inline-block; background-color:#059669; color:#FFFFFF; text-decoration:none; padding:13px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+          <a href="${whatsappUrl}" style="display:inline-block; background-color:#059669; color:#FFFFFF; text-decoration:none; padding:13px 20px; border-radius:8px; font-size:13px; font-weight:700;">
             Send Guest Docs on WhatsApp (+${BANK_TRANSFER_INFO.whatsappNumber})
           </a>
         </td>
         <td style="padding-bottom:8px;">
-          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 20px; border-radius:999px; font-size:13px; font-weight:700;">
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 20px; border-radius:8px; font-size:13px; font-weight:700;">
             Open Stay Pass
           </a>
         </td>
@@ -621,7 +621,7 @@ export async function sendGuestCheckInUnlockedEmail(
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;">
       <tr>
         <td>
-          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:999px; font-size:13px; font-weight:700;">
+          <a href="${stayPassUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:13px 24px; border-radius:8px; font-size:13px; font-weight:700;">
             Open Digital Stay Pass
           </a>
         </td>
