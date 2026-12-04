@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Reservation } from "@/lib/store/database";
+import { useSupabaseProperties } from "@/lib/supabase/useProperties";
 import { ReservationDetailSheet } from "@/components/admin/ReservationDetailSheet";
 import {
   Search,
@@ -16,6 +17,7 @@ import {
 
 export default function AdminReservationsPage() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  const { properties } = useSupabaseProperties();
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -24,6 +26,21 @@ export default function AdminReservationsPage() {
   const [isSyncing, setIsSyncing] = useState(false);
 
   const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+
+  const propertyCoverMap = useMemo(() => {
+    const map = new Map<string, { coverUrl: string; city: string }>();
+    properties.forEach((p) => {
+      const coverUrl = p.heroImageUrl || p.photos?.[0]?.url || "";
+      if (p.id) map.set(String(p.id), { coverUrl, city: p.city || "" });
+      if (p.name) map.set(p.name.trim().toLowerCase(), { coverUrl, city: p.city || "" });
+    });
+    return map;
+  }, [properties]);
+
+  const getPropertyMeta = (res: Reservation) =>
+    propertyCoverMap.get(String(res.propertyId)) ||
+    propertyCoverMap.get(String(res.propertyName || "").trim().toLowerCase()) ||
+    null;
 
   const getChannelType = (r: Reservation) => {
     const isHostaway =
@@ -335,11 +352,33 @@ export default function AdminReservationsPage() {
                     </div>
                     <div className="text-[10px] text-brand-taupe">{res.guestEmail}</div>
                   </td>
-                  <td
-                    className="p-4 font-medium text-brand-charcoal max-w-[220px] truncate"
-                    title={res.propertyName}
-                  >
-                    {res.propertyName}
+                  <td className="p-4 max-w-[260px]" title={res.propertyName}>
+                    {(() => {
+                      const meta = getPropertyMeta(res);
+                      return (
+                        <div className="flex items-center gap-3">
+                          {meta?.coverUrl ? (
+                            <img
+                              src={meta.coverUrl}
+                              alt={res.propertyName}
+                              className="w-12 h-9 rounded-lg object-cover border border-brand-stone shrink-0 bg-brand-stoneLight"
+                            />
+                          ) : (
+                            <div className="w-12 h-9 rounded-lg bg-brand-stoneLight border border-brand-stone shrink-0 flex items-center justify-center text-[10px] font-bold text-brand-taupe">
+                              LH
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-semibold text-brand-charcoal truncate">
+                              {res.propertyName}
+                            </div>
+                            <div className="text-[10px] text-brand-taupe truncate">
+                              #{res.propertyId}{meta?.city ? ` • ${meta.city}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="p-4 text-brand-taupe">
                     <div className="font-mono text-brand-charcoal font-semibold">
@@ -355,7 +394,7 @@ export default function AdminReservationsPage() {
                       if (type === "direct") {
                         return (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            Website (CMI)
+                            Website (Direct)
                           </span>
                         );
                       }
@@ -425,7 +464,7 @@ export default function AdminReservationsPage() {
               </h3>
               <p className="text-xs text-brand-taupe max-w-md mx-auto mt-1">
                 {channelFilter === "direct"
-                  ? "Stays booked and paid with CMI on Luxe Haven will appear here automatically."
+                  ? "Stays booked directly on Luxe Haven will appear here automatically."
                   : "Try clearing or selecting a different channel or payment status filter."}
               </p>
             </div>
