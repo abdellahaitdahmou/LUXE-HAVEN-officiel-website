@@ -15,23 +15,49 @@ export function Navbar({ variant = "light" }: NavbarProps) {
   const { t, locale } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const lastScrollY = useRef(0);
+  const scrollDelta = useRef(0);
+  const ticking = useRef(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY || 0;
-      if (mobileMenuOpen || currentY < 80) {
+    const updateHeader = () => {
+      const currentY = Math.max(0, window.scrollY || 0);
+      const diff = currentY - lastScrollY.current;
+
+      setIsScrolled(currentY > 24);
+
+      if (mobileMenuOpen || currentY < 100) {
         setHiddenOnScroll(false);
+        scrollDelta.current = 0;
         lastScrollY.current = currentY;
+        ticking.current = false;
         return;
       }
 
-      if (currentY > lastScrollY.current + 8) {
-        setHiddenOnScroll(true);
-      } else if (currentY < lastScrollY.current - 4) {
-        setHiddenOnScroll(false);
+      // Accumulate directional delta to prevent jitter on trackpad/touch bounce
+      if ((diff > 0 && scrollDelta.current < 0) || (diff < 0 && scrollDelta.current > 0)) {
+        scrollDelta.current = 0;
       }
+      scrollDelta.current += diff;
+
+      if (scrollDelta.current > 48 && currentY > 140) {
+        setHiddenOnScroll(true);
+        scrollDelta.current = 0;
+      } else if (scrollDelta.current < -16) {
+        setHiddenOnScroll(false);
+        scrollDelta.current = 0;
+      }
+
       lastScrollY.current = currentY;
+      ticking.current = false;
+    };
+
+    const handleScroll = () => {
+      if (!ticking.current) {
+        ticking.current = true;
+        window.requestAnimationFrame(updateHeader);
+      }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -42,16 +68,24 @@ export function Navbar({ variant = "light" }: NavbarProps) {
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full backdrop-blur-md transition-transform duration-300 ease-out ${
-        hiddenOnScroll ? "-translate-y-full" : "translate-y-0"
+      className={`sticky top-0 z-40 w-full transition-all duration-300 ease-out will-change-transform ${
+        hiddenOnScroll ? "-translate-y-full pointer-events-none" : "translate-y-0"
       } ${
         isLight
-          ? "bg-[#FAF7EF]/95 border-b border-brand-stone/60 shadow-xs"
-          : "bg-brand-black/95 border-b border-brand-stone/20"
+          ? isScrolled
+            ? "bg-[#FAF7EF]/92 backdrop-blur-xl border-b border-brand-stone/80 shadow-[0_8px_30px_-12px_rgba(33,29,24,0.14)]"
+            : "bg-[#FAF7EF]/95 backdrop-blur-md border-b border-brand-stone/50"
+          : isScrolled
+          ? "bg-brand-black/92 backdrop-blur-xl border-b border-brand-stone/30 shadow-lg"
+          : "bg-brand-black/95 backdrop-blur-md border-b border-brand-stone/20"
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
+        <div
+          className={`flex items-center justify-between transition-all duration-300 ${
+            isScrolled ? "h-14 sm:h-16" : "h-16 sm:h-20"
+          }`}
+        >
           {/* Brand Mark */}
           <div className="flex-shrink-0 flex items-center">
             <BrandLogo variant={isLight ? "light" : "dark"} size="md" />
