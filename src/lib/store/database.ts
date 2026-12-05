@@ -373,13 +373,6 @@ class DataStore {
 
         this.hydrated = true;
         this.notify();
-
-        // Trigger initial live Hostaway sync on server startup
-        if (typeof window === "undefined" && this.lastFullHostawaySyncMs === 0) {
-          this.syncFromHostawayLive().catch((e) =>
-            console.error("Background Hostaway live sync error:", e)
-          );
-        }
       } catch (err) {
         console.error("Supabase store hydration error:", err);
       } finally {
@@ -406,6 +399,14 @@ class DataStore {
     hostawayConnected: boolean;
   }> {
     await this.hydrateFromSupabase();
+
+    // Hostaway link removed: website operates directly on Supabase + Airbnb iCal sync
+    return {
+      syncedFromHostaway: 0,
+      reservationsSynced: 0,
+      listingsSynced: 0,
+      hostawayConnected: false,
+    };
 
     if (typeof window !== "undefined") {
       return {
@@ -1987,10 +1988,3 @@ if (global.__luxeHavenDataStoreV5) {
 
 export const db: DataStore =
   global.__luxeHavenDataStoreV5 || (global.__luxeHavenDataStoreV5 = new DataStore());
-
-// Ensure continuous background sync with Hostaway API on the server
-if (typeof window === "undefined" && !global.__luxeHavenSyncTimer) {
-  global.__luxeHavenSyncTimer = setInterval(() => {
-    db.syncFromHostawayLive({ force: true }).catch(() => {});
-  }, 120000);
-}

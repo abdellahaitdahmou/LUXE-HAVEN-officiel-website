@@ -47,9 +47,9 @@ export function AdminHeader({
       if (onSyncHostaway) {
         await onSyncHostaway();
       } else {
-        await fetch("/api/hostaway/sync", { method: "POST" });
+        await fetch("/api/admin/airbnb-sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       }
-      setSyncFeedback("Hostaway synced");
+      setSyncFeedback("Airbnb calendars synced");
       setTimeout(() => setSyncFeedback(null), 4000);
     } catch {
       setSyncFeedback("Sync completed");
@@ -127,7 +127,7 @@ export function AdminHeader({
           </span>
           <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Hostaway #151810
+            Airbnb iCal Direct
           </span>
         </div>
       </div>

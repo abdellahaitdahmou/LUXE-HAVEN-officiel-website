@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
-import { updateHostawayCalendar } from "@/lib/hostaway/client";
+import { syncPropertyFromAirbnbIcal } from "@/lib/ical/airbnbSync";
 import {
   sendManagerBookingNotification,
   sendGuestBookingReceivedEmail,
@@ -69,13 +69,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify live Hostaway availability right before locking dates
-    await db.syncFromHostawayLive({
-      listingId: String(propertyId),
-      startDate: checkIn,
-      endDate: checkOut,
-      force: true,
-    });
+    // Refresh live Airbnb iCal availability before locking dates
+    if (prop.airbnbIcalUrl) {
+      await syncPropertyFromAirbnbIcal(prop.id, prop.airbnbIcalUrl).catch((err) =>
+        console.error("Airbnb iCal pre-check error:", err)
+      );
+    }
 
     const avail = db.checkAvailability(String(propertyId), checkIn, checkOut, sessionId);
     if (!avail.available) {
@@ -123,16 +122,7 @@ export async function POST(req: NextRequest) {
       internalNotes: combinedInternalNotes,
     });
 
-    // Lock the dates in Hostaway calendar so OTA channels cannot double-book during the 24h transfer window
-    const lastNight = subtractOneDay(checkOut);
-    if (lastNight >= checkIn) {
-      updateHostawayCalendar(String(propertyId), {
-        startDate: checkIn,
-        endDate: lastNight,
-        isAvailable: 0,
-      }).catch((err) => console.error("Hostaway calendar hold lock error:", err));
-    }
-
+    // Reservation dates are immediately locked in Supabase & exported via /api/ical/<propertyId>.ics for Airbnb
     await Promise.all([
       sendManagerBookingNotification("new_booking", reservation, {
         transferRef: cleanTransferRef || undefined,

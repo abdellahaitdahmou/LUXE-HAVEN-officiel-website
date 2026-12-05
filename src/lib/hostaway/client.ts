@@ -96,13 +96,15 @@ let tokenExpiresAt: number = 0;
 let inFlightTokenPromise: Promise<string | null> | null = null;
 
 export async function getHostawayAccessToken(): Promise<string | null> {
-  const clientId = process.env.HOSTAWAY_CLIENT_ID || "151810";
-  const clientSecret =
-    process.env.HOSTAWAY_CLIENT_SECRET ||
-    "578d33b45e87e19e91618baaef5505a8727496bbc243338a0c27fea189c40812";
+  // Hostaway integration disconnected — website uses direct Supabase + Airbnb iCal sync
+  return null;
+}
+
+export async function getHostawayAccessTokenLegacyDisabled(): Promise<string | null> {
+  const clientId = process.env.HOSTAWAY_CLIENT_ID || "";
+  const clientSecret = process.env.HOSTAWAY_CLIENT_SECRET || "";
 
   if (!clientSecret) {
-    console.warn("HOSTAWAY_CLIENT_SECRET not configured");
     return null;
   }
 

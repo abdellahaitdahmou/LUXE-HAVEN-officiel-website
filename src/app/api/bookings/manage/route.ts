@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/store/database";
-import { updateHostawayCalendar } from "@/lib/hostaway/client";
+import { syncPropertyFromAirbnbIcal } from "@/lib/ical/airbnbSync";
 import { calculateFirmCancellation } from "@/lib/policies/firmPolicy";
 import { sendManagerBookingNotification } from "@/lib/notifications/managerEmail";
 
@@ -74,12 +74,9 @@ export async function POST(req: NextRequest) {
       let nextTotal = reservation.totalPriceMad;
 
       if (datesChanged) {
-        await db.syncFromHostawayLive({
-          listingId: reservation.propertyId,
-          startDate: nextCheckIn,
-          endDate: nextCheckOut,
-          force: true,
-        });
+        if (prop.airbnbIcalUrl) {
+          await syncPropertyFromAirbnbIcal(prop.id, prop.airbnbIcalUrl).catch(() => {});
+        }
 
         const avail = db.checkAvailability(
           reservation.propertyId,
@@ -102,9 +99,6 @@ export async function POST(req: NextRequest) {
         nextTotal = nextNightsTotal + (reservation.cleaningFeeMad || prop.cleaningFeeMad || 250) + nextCityTax;
       }
 
-      const prevCheckIn = reservation.checkInDate;
-      const prevCheckOut = reservation.checkOutDate;
-
       const { reservation: updated } = db.updateReservationDetails(reservation.id, {
         checkInDate: nextCheckIn,
         checkOutDate: nextCheckOut,
@@ -117,26 +111,6 @@ export async function POST(req: NextRequest) {
         guestPhone: guestPhone !== undefined ? String(guestPhone).trim().slice(0, 40) : reservation.guestPhone,
         guestNotes: guestNotes !== undefined ? String(guestNotes).trim().slice(0, 500) : reservation.guestNotes,
       });
-
-      // Sync date changes two-way with Hostaway calendar
-      if (datesChanged) {
-        const oldLastNight = subtractOneDay(prevCheckOut);
-        if (oldLastNight >= prevCheckIn) {
-          updateHostawayCalendar(reservation.propertyId, {
-            startDate: prevCheckIn,
-            endDate: oldLastNight,
-            isAvailable: 1,
-          }).catch(() => {});
-        }
-        const newLastNight = subtractOneDay(nextCheckOut);
-        if (newLastNight >= nextCheckIn) {
-          updateHostawayCalendar(reservation.propertyId, {
-            startDate: nextCheckIn,
-            endDate: newLastNight,
-            isAvailable: 0,
-          }).catch(() => {});
-        }
-      }
 
       if (updated) {
         await sendManagerBookingNotification("booking_edited", updated).catch((err) =>
@@ -168,16 +142,6 @@ export async function POST(req: NextRequest) {
       }`;
 
       const { reservation: cancelled } = db.cancelReservation(reservation.id, note);
-
-      // Release dates on Hostaway calendar immediately
-      const lastNight = subtractOneDay(reservation.checkOutDate);
-      if (lastNight >= reservation.checkInDate) {
-        updateHostawayCalendar(reservation.propertyId, {
-          startDate: reservation.checkInDate,
-          endDate: lastNight,
-          isAvailable: 1,
-        }).catch((err) => console.error("Hostaway release on cancel error:", err));
-      }
 
       if (cancelled) {
         await sendManagerBookingNotification("booking_cancelled", cancelled, {

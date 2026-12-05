@@ -139,7 +139,7 @@ export function ReservationDetailSheet({
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Hostaway Verified</span>
+              <span>Direct &amp; iCal Verified</span>
             </div>
           </div>
 

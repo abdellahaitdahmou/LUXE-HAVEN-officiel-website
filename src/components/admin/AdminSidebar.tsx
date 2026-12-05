@@ -146,7 +146,7 @@ export function AdminSidebar({
         <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-[11px] text-brand-ivory/80">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="truncate">
-            Hostaway: <strong className="text-emerald-400">Live (151810)</strong>
+            Airbnb Sync: <strong className="text-emerald-400">Direct iCal</strong>
           </span>
         </div>
       </div>
