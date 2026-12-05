@@ -401,12 +401,15 @@ class DataStore {
     await this.hydrateFromSupabase();
 
     // Hostaway link removed: website operates directly on Supabase + Airbnb iCal sync
-    return {
-      syncedFromHostaway: 0,
-      reservationsSynced: 0,
-      listingsSynced: 0,
-      hostawayConnected: false,
-    };
+    const hostawayEnabled = process.env.HOSTAWAY_ENABLED === "true";
+    if (!hostawayEnabled) {
+      return {
+        syncedFromHostaway: 0,
+        reservationsSynced: 0,
+        listingsSynced: 0,
+        hostawayConnected: false,
+      };
+    }
 
     if (typeof window !== "undefined") {
       return {
