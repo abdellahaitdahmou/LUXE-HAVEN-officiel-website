@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { BrandLogo } from "../brand/BrandLogo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -14,63 +14,22 @@ interface NavbarProps {
 export function Navbar({ variant = "light" }: NavbarProps) {
   const { t, locale } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const lastScrollY = useRef(0);
-  const scrollDelta = useRef(0);
-  const ticking = useRef(false);
 
   useEffect(() => {
-    const updateHeader = () => {
-      const currentY = Math.max(0, window.scrollY || 0);
-      const diff = currentY - lastScrollY.current;
-
-      setIsScrolled(currentY > 24);
-
-      if (mobileMenuOpen || currentY < 100) {
-        setHiddenOnScroll(false);
-        scrollDelta.current = 0;
-        lastScrollY.current = currentY;
-        ticking.current = false;
-        return;
-      }
-
-      // Accumulate directional delta to prevent jitter on trackpad/touch bounce
-      if ((diff > 0 && scrollDelta.current < 0) || (diff < 0 && scrollDelta.current > 0)) {
-        scrollDelta.current = 0;
-      }
-      scrollDelta.current += diff;
-
-      if (scrollDelta.current > 48 && currentY > 140) {
-        setHiddenOnScroll(true);
-        scrollDelta.current = 0;
-      } else if (scrollDelta.current < -16) {
-        setHiddenOnScroll(false);
-        scrollDelta.current = 0;
-      }
-
-      lastScrollY.current = currentY;
-      ticking.current = false;
-    };
-
     const handleScroll = () => {
-      if (!ticking.current) {
-        ticking.current = true;
-        window.requestAnimationFrame(updateHeader);
-      }
+      setIsScrolled((window.scrollY || 0) > 24);
     };
-
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [mobileMenuOpen]);
+  }, []);
 
   const isLight = variant === "light";
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full transition-all duration-300 ease-out will-change-transform ${
-        hiddenOnScroll ? "-translate-y-full pointer-events-none" : "translate-y-0"
-      } ${
+      className={`sticky top-0 z-40 w-full transition-all duration-300 ${
         isLight
           ? isScrolled
             ? "bg-[#FAF7EF]/92 backdrop-blur-xl border-b border-brand-stone/80 shadow-[0_8px_30px_-12px_rgba(33,29,24,0.14)]"
