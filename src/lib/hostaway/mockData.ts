@@ -36,6 +36,7 @@ export interface Property {
   wifiSsid: string;
   wifiPassword: string;
   accessCode: string;
+  airbnbIcalUrl?: string;
   isPublished: boolean;
   isFeatured: boolean;
   heroImageUrl: string;
@@ -615,6 +616,7 @@ export function mapSupabaseRowToProperty(row: any): Property {
     wifiSsid: row.wifi_ssid || "",
     wifiPassword: row.wifi_password || "",
     accessCode: row.access_code || "",
+    airbnbIcalUrl: row.airbnb_ical_url || "",
     isPublished: row.is_published !== false,
     isFeatured: Boolean(row.is_featured),
     heroImageUrl,

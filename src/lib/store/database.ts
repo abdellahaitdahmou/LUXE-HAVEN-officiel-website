@@ -1290,6 +1290,7 @@ class DataStore {
           wifi_ssid: updated.wifiSsid,
           wifi_password: updated.wifiPassword,
           access_code: updated.accessCode,
+          airbnb_ical_url: updated.airbnbIcalUrl || null,
           updated_at: new Date().toISOString(),
         })
         .eq("id", id)
