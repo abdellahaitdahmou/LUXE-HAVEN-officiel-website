@@ -349,11 +349,30 @@ export async function syncPropertyFromAirbnbIcal(
 
 export async function syncAllAirbnbIcals() {
   await db.hydrateFromSupabase();
-  const props = db.getAllPropertiesAdmin().filter((p) => Boolean(p.airbnbIcalUrl?.trim()));
-  const results = [];
+  // Always read latest airbnb_ical_url directly from Supabase so warm serverless instances stay fresh
+  const { data: freshRows } = await getSupabaseAdmin()
+    .from("properties")
+    .select("id, name, airbnb_ical_url")
+    .not("airbnb_ical_url", "is", null);
 
-  for (const prop of props) {
-    const r = await syncPropertyFromAirbnbIcal(prop.id, prop.airbnbIcalUrl!);
+  const targets =
+    freshRows && freshRows.length > 0
+      ? freshRows
+          .filter((r: any) => Boolean(String(r.airbnb_ical_url || "").trim()))
+          .map((r: any) => ({
+            id: String(r.id),
+            name: String(r.name || r.id),
+            airbnbIcalUrl: String(r.airbnb_ical_url).trim(),
+          }))
+      : db
+          .getAllPropertiesAdmin()
+          .filter((p) => Boolean(p.airbnbIcalUrl?.trim()))
+          .map((p) => ({ id: p.id, name: p.name, airbnbIcalUrl: p.airbnbIcalUrl!.trim() }));
+
+  const results = [];
+  for (const prop of targets) {
+    db.updateProperty(prop.id, { airbnbIcalUrl: prop.airbnbIcalUrl });
+    const r = await syncPropertyFromAirbnbIcal(prop.id, prop.airbnbIcalUrl);
     results.push({ propertyId: prop.id, propertyName: prop.name, ...r });
   }
 
