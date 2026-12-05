@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { BrandLogo } from "../brand/BrandLogo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -14,12 +14,37 @@ interface NavbarProps {
 export function Navbar({ variant = "light" }: NavbarProps) {
   const { t, locale } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY || 0;
+      if (mobileMenuOpen || currentY < 80) {
+        setHiddenOnScroll(false);
+        lastScrollY.current = currentY;
+        return;
+      }
+
+      if (currentY > lastScrollY.current + 8) {
+        setHiddenOnScroll(true);
+      } else if (currentY < lastScrollY.current - 4) {
+        setHiddenOnScroll(false);
+      }
+      lastScrollY.current = currentY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [mobileMenuOpen]);
 
   const isLight = variant === "light";
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full backdrop-blur-md transition-all ${
+      className={`sticky top-0 z-40 w-full backdrop-blur-md transition-transform duration-300 ease-out ${
+        hiddenOnScroll ? "-translate-y-full" : "translate-y-0"
+      } ${
         isLight
           ? "bg-[#FAF7EF]/95 border-b border-brand-stone/60 shadow-xs"
           : "bg-brand-black/95 border-b border-brand-stone/20"
