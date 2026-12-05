@@ -25,13 +25,13 @@ export const metadata: Metadata = {
   authors: [{ name: "Luxe Haven Hospitality" }],
   icons: {
     icon: [
-      { url: "/favicon.svg?v=5", type: "image/svg+xml" },
-      { url: "/favicon.png?v=5", sizes: "64x64", type: "image/png" },
-      { url: "/favicon-32x32.png?v=5", sizes: "32x32", type: "image/png" },
-      { url: "/favicon.ico?v=5" },
+      { url: "/favicon.svg?v=6", type: "image/svg+xml" },
+      { url: "/favicon.png?v=6", sizes: "64x64", type: "image/png" },
+      { url: "/favicon-32x32.png?v=6", sizes: "32x32", type: "image/png" },
+      { url: "/favicon.ico?v=6" },
     ],
     apple: [
-      { url: "/apple-touch-icon.png?v=5", sizes: "180x180", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=6", sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {
