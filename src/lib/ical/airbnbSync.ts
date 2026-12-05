@@ -42,14 +42,16 @@ export async function generatePropertyIcs(propertyId: string): Promise<string | 
   const events: string[] = [];
   const dtstamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 
-  // 1. Export all active non-Airbnb reservations
+  // 1. Export only active direct Luxe Haven website reservations (exclude old Hostaway/OTA records)
   const reservations = db
     .getAllReservations()
     .filter(
       (r) =>
         r.propertyId === propertyId &&
         r.bookingStatus !== "cancelled" &&
-        r.channelName !== "airbnbOfficial"
+        r.channelName === "direct" &&
+        !r.id.startsWith("HA-") &&
+        !r.hostawayReservationId
     );
 
   for (const res of reservations) {
@@ -67,13 +69,15 @@ export async function generatePropertyIcs(propertyId: string): Promise<string | 
     );
   }
 
-  // 2. Also export any manual/owner calendar blocks not tied to an Airbnb import
+  // 2. Also export only explicit Luxe Haven manual blocks (exclude Airbnb imports and old Hostaway blocks)
   const calDays = db
     .getCalendarDays(propertyId)
     .filter(
       (d) =>
         !d.isAvailable &&
         d.channelName !== "airbnbOfficial" &&
+        d.channelName !== "owner" &&
+        d.guestName !== "Hostaway Blocked" &&
         d.reservationId !== "AIRBNB-ICAL" &&
         !reservations.some((r) => d.date >= r.checkInDate && d.date < r.checkOutDate)
     );
