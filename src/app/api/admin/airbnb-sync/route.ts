@@ -3,6 +3,8 @@ import { syncAllAirbnbIcals, syncPropertyFromAirbnbIcal } from "@/lib/ical/airbn
 import { db } from "@/lib/store/database";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 // Admin-only (protected by middleware: /api/admin/*)
 export async function POST(req: NextRequest) {
