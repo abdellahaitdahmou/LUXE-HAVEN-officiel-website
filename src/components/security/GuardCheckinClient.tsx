@@ -15,6 +15,13 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import {
+  parseOcrTextForFields,
+  assessFrameQuality,
+  runOnDeviceOcr,
+  terminateOcrWorker,
+} from "@/lib/buildingCheckin/ocrScanner";
+
 interface ApartmentOption {
   id: string;
   name: string;
@@ -31,46 +38,6 @@ interface DemoSample {
 
 interface GuardCheckinClientProps {
   initialToken?: string;
-}
-
-/**
- * Pure in-memory parser for MRZ / Moroccan CIN OCR lines.
- * Returns only fullName & documentNumber; raw OCR text is discarded immediately by caller.
- */
-function parseOcrTextForFields(
-  rawText: string,
-  docType: "passport" | "national_id"
-): { fullName: string; documentNumber: string } | null {
-  const lines = rawText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  if (docType === "passport") {
-    const mrz1 = lines.find((l) => /^P<[A-Z<]{5,}/i.test(l.replace(/\s+/g, "")));
-    const mrz2 = lines.find((l) => /^[A-Z0-9<]{9,}[0-9][A-Z]{3}[0-9]{6}/i.test(l.replace(/\s+/g, "")));
-    if (mrz1 && mrz2) {
-      const clean1 = mrz1.replace(/\s+/g, "").slice(5);
-      const [surname, given] = clean1.split("<<");
-      const fullName = `${(given || "").replace(/<+/g, " ").trim()} ${(surname || "").replace(/<+/g, " ").trim()}`.trim();
-      const docNum = mrz2.replace(/\s+/g, "").slice(0, 9).replace(/</g, "").trim();
-      if (fullName.length >= 3 && docNum.length >= 5) {
-        return { fullName, documentNumber: docNum };
-      }
-    }
-  }
-
-  // Generic / CIN pattern extraction
-  const cinMatch = rawText.match(/\b([A-Z]{1,2}\d{4,7})\b/);
-  const nameLine = lines.find(
-    (l) =>
-      /^[A-ZÀ-Ÿ\s'-]{5,45}$/i.test(l) &&
-      !/(ROYAUME|MAROC|CARTE|NATIONALE|IDENTITE|PASSEPORT)/i.test(l)
-  );
-  if (cinMatch && nameLine) {
-    return { fullName: nameLine.toUpperCase(), documentNumber: cinMatch[1].toUpperCase() };
-  }
-  return null;
 }
 
 function makeIdempotencyKey(): string {
@@ -109,10 +76,22 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
   // Camera OCR state
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scanBusyRef = useRef(false);
+  const scanAttemptsRef = useRef(0);
+  const cameraActiveRef = useRef(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const [isAutoScanning, setIsAutoScanning] = useState(false);
+  const [scanPausedError, setScanPausedError] = useState<string | null>(null);
+  const [ocrNotice, setOcrNotice] = useState<{ type: "info" | "success" | "error"; text: string } | null>(null);
 
   const stopCamera = () => {
+    cameraActiveRef.current = false;
+    setIsAutoScanning(false);
+    if (scanTimerRef.current) {
+      clearTimeout(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -123,6 +102,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
   useEffect(() => {
     return () => {
       stopCamera();
+      terminateOcrWorker();
     };
   }, []);
 
@@ -217,70 +197,172 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
     }
   };
 
+  const runSingleFrameScan = async (manualTrigger = false): Promise<boolean> => {
+    if (scanBusyRef.current) return false;
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      return false;
+    }
+
+    scanBusyRef.current = true;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) {
+      scanBusyRef.current = false;
+      return false;
+    }
+
+    try {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // 1. Check lens cleanliness, brightness, and sharpness before OCR
+      const quality = assessFrameQuality(ctx, canvas.width, canvas.height);
+      if (!quality.ok) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        scanAttemptsRef.current += 1;
+        setOcrNotice({
+          type: "error",
+          text: quality.message || "Image peu claire. Nettoyez la caméra et réessayez.",
+        });
+        if (manualTrigger || scanAttemptsRef.current >= 8) {
+          setScanPausedError(
+            quality.message ||
+              "La caméra semble sale, floue ou trop sombre. Nettoyez l'objectif et réessayez."
+          );
+          setIsAutoScanning(false);
+        }
+        return false;
+      }
+
+      // 2. Run 100% on-device OCR (no photo or raw OCR ever retained)
+      const parsed = await runOnDeviceOcr(canvas, documentType);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (parsed) {
+        stopCamera();
+        setFullName(parsed.fullName);
+        setDocumentNumber(parsed.documentNumber);
+        setOcrUsed(true);
+        setScanPausedError(null);
+        setOcrNotice({
+          type: "success",
+          text:
+            documentType === "passport"
+              ? "Passeport lu automatiquement ! Vérifiez et confirmez les informations ci-dessous."
+              : "Pièce d'identité lue automatiquement ! Vérifiez et confirmez les informations ci-dessous.",
+        });
+        return true;
+      }
+
+      scanAttemptsRef.current += 1;
+      const unclearMsg =
+        "Informations illisibles ou incomplètes. Alignez bien la zone MRZ (bas du passeport) dans le cadre.";
+      setOcrNotice({ type: "error", text: unclearMsg });
+
+      if (manualTrigger || scanAttemptsRef.current >= 8) {
+        setScanPausedError(
+          "Impossible de lire clairement les informations après plusieurs tentatives. Nettoyez la caméra, améliorez l'éclairage et réessayez, ou utilisez la saisie manuelle."
+        );
+        setIsAutoScanning(false);
+      }
+      return false;
+    } catch {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      setScanPausedError(
+        "Erreur du lecteur optique sur cet appareil. Réessayez ou saisissez manuellement."
+      );
+      setOcrNotice({
+        type: "error",
+        text: "Erreur de lecture automatique. Réessayez ou saisissez manuellement.",
+      });
+      setIsAutoScanning(false);
+      return false;
+    } finally {
+      scanBusyRef.current = false;
+    }
+  };
+
+  const scheduleNextAutoScan = () => {
+    if (!cameraActiveRef.current) return;
+    scanTimerRef.current = setTimeout(async () => {
+      if (!cameraActiveRef.current) return;
+      const done = await runSingleFrameScan(false);
+      if (!done && cameraActiveRef.current && scanAttemptsRef.current < 8) {
+        scheduleNextAutoScan();
+      }
+    }, 1050);
+  };
+
   const handleOpenCamera = async () => {
     setOcrNotice(null);
+    setScanPausedError(null);
+    scanAttemptsRef.current = 0;
+
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setOcrNotice("Caméra non disponible sur cet appareil. Veuillez saisir les champs manuellement.");
+      setOcrNotice({
+        type: "error",
+        text: "Caméra non disponible sur cet appareil. Veuillez saisir les champs manuellement.",
+      });
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       });
       streamRef.current = stream;
+      cameraActiveRef.current = true;
       setCameraOpen(true);
+      setIsAutoScanning(true);
+      setOcrNotice({
+        type: "info",
+        text: "Scan automatique actif : placez le passeport ou la CIN dans le cadre...",
+      });
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
+          videoRef.current
+            .play()
+            .then(() => {
+              scheduleNextAutoScan();
+            })
+            .catch(() => {
+              scheduleNextAutoScan();
+            });
         }
-      }, 50);
+      }, 100);
     } catch {
-      setOcrNotice("Autorisation caméra refusée. Veuillez saisir le nom et le numéro manuellement.");
+      setOcrNotice({
+        type: "error",
+        text: "Autorisation caméra refusée ou caméra occupée. Vérifiez les permissions puis réessayez, ou saisissez manuellement.",
+      });
     }
   };
 
+  const handleRetryAutoScan = () => {
+    setScanPausedError(null);
+    scanAttemptsRef.current = 0;
+    setIsAutoScanning(true);
+    setOcrNotice({
+      type: "info",
+      text: "Nouvelle tentative de scan automatique en cours...",
+    });
+    scheduleNextAutoScan();
+  };
+
   const handleCaptureAndOcr = async () => {
-    setOcrNotice(null);
-    const video = videoRef.current;
-    if (!video) return;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    // Immediately stop camera so no video/photo persists
-    stopCamera();
-
-    try {
-      const TextDetectorCtor = (window as any).TextDetector;
-      if (typeof TextDetectorCtor === "function") {
-        const detector = new TextDetectorCtor();
-        const blocks = await detector.detect(canvas);
-        const combined = (blocks || []).map((b: any) => b.rawValue || "").join("\n");
-        const parsed = parseOcrTextForFields(combined, documentType);
-        // Zero out canvas pixels immediately; do not retain raw OCR text
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (parsed) {
-          setFullName(parsed.fullName);
-          setDocumentNumber(parsed.documentNumber);
-          setOcrUsed(true);
-          setOcrNotice("Champs extraits sur l'appareil. Vérifiez et corrigez si nécessaire.");
-          return;
-        }
-      } else {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      setOcrNotice("Lecture automatique impossible sur cette capture. Veuillez saisir les informations manuellement.");
-    } catch {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      setOcrNotice("Lecture automatique indisponible. Veuillez saisir manuellement.");
+    if (scanTimerRef.current) {
+      clearTimeout(scanTimerRef.current);
+      scanTimerRef.current = null;
     }
+    setScanPausedError(null);
+    await runSingleFrameScan(true);
   };
 
   const handleUseDemoSample = (sample: DemoSample) => {
@@ -289,7 +371,10 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
     setFullName(parsed?.fullName || sample.fullName);
     setDocumentNumber(parsed?.documentNumber || sample.documentNumber);
     setOcrUsed(true);
-    setOcrNotice(`Données fictives chargées (${sample.label}). Vérifiez puis confirmez.`);
+    setOcrNotice({
+      type: "info",
+      text: `Données fictives chargées (${sample.label}). Vérifiez puis confirmez.`,
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -539,10 +624,10 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
               </div>
             </div>
 
-            {/* 3. Rear Camera On-Device Scan */}
+            {/* 3. Rear Camera On-Device Automatic Scan */}
             <div className="space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-[#6E655B]">
-                3. Scanner le document (Caméra arrière)
+                3. Lecteur automatique (Caméra arrière)
               </label>
 
               {!cameraOpen ? (
@@ -552,38 +637,104 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
                   className="w-full min-h-[54px] rounded-2xl border-2 border-dashed border-[#76531E]/50 bg-[#FAF7EF] text-[#76531E] font-bold text-sm flex items-center justify-center gap-2"
                 >
                   <Camera className="w-5 h-5" />
-                  <span>Ouvrir la caméra pour scanner</span>
+                  <span>Ouvrir la caméra (Scan automatique)</span>
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    className="w-full rounded-2xl bg-black aspect-[4/3] object-cover"
-                  />
+                  <div className="relative rounded-2xl overflow-hidden bg-black">
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      className="w-full aspect-[4/3] object-cover"
+                    />
+                    {/* Alignment guide overlay */}
+                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 text-[11px] font-bold text-[#DFBA69]">
+                          {isAutoScanning ? (
+                            <>
+                              <RefreshCw className="w-3 h-3 animate-spin" />
+                              Scan automatique actif...
+                            </>
+                          ) : (
+                            "Scan en pause"
+                          )}
+                        </span>
+                      </div>
+                      <div className="border-2 border-dashed border-[#DFBA69]/90 rounded-xl h-20 bg-[#DFBA69]/5 flex items-end justify-center pb-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-white bg-black/65 px-2 py-0.5 rounded">
+                          {documentType === "passport"
+                            ? "Alignez le bas du passeport (zone MRZ)"
+                            : "Alignez la carte CIN dans le cadre"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {scanPausedError && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs space-y-2">
+                      <div className="flex items-start gap-2 font-semibold">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{scanPausedError}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleRetryAutoScan}
+                          className="flex-1 min-h-[40px] rounded-lg bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Réessayer le scan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopCamera}
+                          className="flex-1 min-h-[40px] rounded-lg bg-white border border-red-200 text-red-800 font-bold text-xs"
+                        >
+                          Saisir manuellement
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={stopCamera}
                       className="min-h-[48px] rounded-xl border border-[#E5DED1] font-bold text-xs"
                     >
-                      Annuler
+                      Saisie manuelle
                     </button>
                     <button
                       type="button"
                       onClick={handleCaptureAndOcr}
                       className="min-h-[48px] rounded-xl bg-[#1C1814] text-[#DFBA69] font-bold text-xs"
                     >
-                      Capturer &amp; Lire
+                      Capturer maintenant
                     </button>
                   </div>
                 </div>
               )}
 
               {ocrNotice && (
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
-                  {ocrNotice}
+                <div
+                  className={`p-3 rounded-xl border text-xs font-medium flex items-start gap-2 ${
+                    ocrNotice.type === "error"
+                      ? "bg-amber-50 border-amber-200 text-amber-900"
+                      : ocrNotice.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : "bg-blue-50 border-blue-200 text-blue-900"
+                  }`}
+                >
+                  {ocrNotice.type === "error" ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : ocrNotice.type === "success" ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 shrink-0 mt-0.5 animate-spin" />
+                  )}
+                  <span>{ocrNotice.text}</span>
                 </div>
               )}
             </div>
