@@ -18,11 +18,12 @@ export interface BuildingRecord {
   address: string;
   notes?: string;
   propertyIds: string[];
+  propertyLabels?: Record<string, string>;
   createdAt: string;
   updatedAt: string;
 }
 
-export type GuardLinkStatus = "active" | "rotated" | "revoked" | "expired";
+export type GuardLinkStatus = "active" | "approved" | "rotated" | "revoked" | "expired";
 
 export interface GuardLinkRecord {
   id: string;
@@ -30,9 +31,13 @@ export interface GuardLinkRecord {
   tokenHash: string;
   passcodeHash: string;
   label: string;
+  maxGuests: number;
+  submittedCount: number;
   status: GuardLinkStatus;
   expiresAt: string;
   lastUsedAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   createdBy?: string;
   createdAt: string;
   revokedAt?: string;
@@ -58,6 +63,8 @@ export interface BuildingCheckinRecord {
   officialFilingRef?: string;
   declaredBy?: string;
   declaredAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -67,7 +74,7 @@ export interface CheckinAuditLog {
   checkinId: string;
   actorEmail: string;
   actorRole: string;
-  action: "reveal_doc_number" | "export_csv" | "mark_declared" | "mark_needs_review";
+  action: "reveal_doc_number" | "export_csv" | "mark_declared" | "mark_needs_review" | "approve_checkin";
   details?: string;
   createdAt: string;
 }
@@ -141,6 +148,7 @@ class BuildingCheckinStore {
     address?: string;
     notes?: string;
     propertyIds?: string[];
+    propertyLabels?: Record<string, string>;
   }): BuildingRecord {
     this.ensureSeeded();
     const id = `BLD-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -152,6 +160,7 @@ class BuildingCheckinStore {
       address: (input.address || "").trim(),
       notes: (input.notes || "").trim(),
       propertyIds: Array.from(new Set(input.propertyIds || [])),
+      propertyLabels: input.propertyLabels || {},
       createdAt: now,
       updatedAt: now,
     };
@@ -183,7 +192,9 @@ class BuildingCheckinStore {
 
   updateBuilding(
     id: string,
-    updates: Partial<Pick<BuildingRecord, "name" | "city" | "address" | "notes" | "propertyIds">>
+    updates: Partial<
+      Pick<BuildingRecord, "name" | "city" | "address" | "notes" | "propertyIds" | "propertyLabels">
+    >
   ): BuildingRecord | null {
     this.ensureSeeded();
     const existing = this.buildings.get(id);
@@ -197,6 +208,8 @@ class BuildingCheckinStore {
       notes: updates.notes !== undefined ? updates.notes.trim() : existing.notes,
       propertyIds:
         updates.propertyIds !== undefined ? Array.from(new Set(updates.propertyIds)) : existing.propertyIds,
+      propertyLabels:
+        updates.propertyLabels !== undefined ? updates.propertyLabels : existing.propertyLabels,
       updatedAt: new Date().toISOString(),
     };
     this.buildings.set(id, updated);
@@ -245,10 +258,19 @@ class BuildingCheckinStore {
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  getGuardLink(linkId: string): Omit<GuardLinkRecord, "passcodeHash" | "tokenHash"> | null {
+    this.ensureSeeded();
+    const link = this.links.get(linkId);
+    if (!link) return null;
+    const { passcodeHash: _p, tokenHash: _t, ...safe } = link;
+    return safe;
+  }
+
   async createGuardLink(input: {
     buildingId: string;
     label?: string;
     passcode?: string;
+    maxGuests?: number;
     expiresInHours?: number;
     createdBy?: string;
   }): Promise<{ link: Omit<GuardLinkRecord, "passcodeHash" | "tokenHash">; rawToken: string; passcode: string }> {
@@ -263,7 +285,9 @@ class BuildingCheckinStore {
       String(crypto.randomInt(100000, 999999));
     const passcodeHash = await hashPasscode(passcode);
 
-    const hours = Math.max(1, Math.min(24 * 90, Number(input.expiresInHours || 24 * 30)));
+    const maxGuests = Math.max(1, Math.min(50, Math.floor(Number(input.maxGuests || 1))));
+    // Valid until admin approves (use 1-year safety ceiling unless admin sets shorter/expires)
+    const hours = Math.max(1, Math.min(24 * 365, Number(input.expiresInHours || 24 * 365)));
     const now = new Date();
     const expiresAt = new Date(now.getTime() + hours * 3600 * 1000).toISOString();
 
@@ -273,6 +297,8 @@ class BuildingCheckinStore {
       tokenHash,
       passcodeHash,
       label: (input.label || "Poste Gardien").trim(),
+      maxGuests,
+      submittedCount: 0,
       status: "active",
       expiresAt,
       createdBy: input.createdBy || "admin",
@@ -288,6 +314,8 @@ class BuildingCheckinStore {
         token_hash: record.tokenHash,
         passcode_hash: record.passcodeHash,
         label: record.label,
+        max_guests: record.maxGuests,
+        submitted_count: record.submittedCount,
         status: record.status,
         expires_at: record.expiresAt,
         created_by: record.createdBy,
@@ -301,7 +329,7 @@ class BuildingCheckinStore {
 
   validateRawToken(rawToken: string): {
     valid: boolean;
-    reason?: "not_found" | "revoked" | "rotated" | "expired";
+    reason?: "not_found" | "approved" | "revoked" | "rotated" | "expired";
     link?: GuardLinkRecord;
     building?: BuildingRecord;
   } {
@@ -313,6 +341,7 @@ class BuildingCheckinStore {
     });
 
     if (!found) return { valid: false, reason: "not_found" };
+    if (found.status === "approved") return { valid: false, reason: "approved" };
     if (found.status === "revoked") return { valid: false, reason: "revoked" };
     if (found.status === "rotated") return { valid: false, reason: "rotated" };
     if (found.status === "expired" || new Date(found.expiresAt).getTime() <= Date.now()) {
@@ -391,6 +420,7 @@ class BuildingCheckinStore {
     return this.createGuardLink({
       buildingId: oldLink.buildingId,
       label: oldLink.label,
+      maxGuests: oldLink.maxGuests,
       passcode: newPasscode,
       createdBy: actorEmail,
     });
@@ -446,6 +476,27 @@ class BuildingCheckinStore {
     if (!building) throw new Error("Building not found");
     if (!building.propertyIds.includes(input.propertyId)) {
       throw new Error("Property does not belong to this building");
+    }
+
+    if (input.linkId) {
+      const link = this.links.get(input.linkId);
+      if (!link || link.status !== "active") {
+        throw new Error("Guard link is no longer active");
+      }
+      if (link.submittedCount >= link.maxGuests) {
+        throw new Error(
+          `Nombre maximum de voyageurs atteint (${link.submittedCount}/${link.maxGuests}) pour ce lien.`
+        );
+      }
+      link.submittedCount += 1;
+      link.lastUsedAt = new Date().toISOString();
+      this.links.set(link.id, link);
+      trySupabaseSync(async () => {
+        await getSupabaseAdmin()
+          .from("building_guard_links")
+          .update({ submitted_count: link.submittedCount, last_used_at: link.lastUsedAt })
+          .eq("id", link.id);
+      });
     }
 
     const now = new Date().toISOString();
@@ -679,6 +730,123 @@ class BuildingCheckinStore {
     });
 
     const { documentNumberEnc: _e, ...safe } = rec;
+    return safe;
+  }
+
+  approveCheckin(
+    checkinId: string,
+    actor: { email: string; role: string }
+  ): {
+    checkin: Omit<BuildingCheckinRecord, "documentNumberEnc">;
+    linkClosed: boolean;
+  } | null {
+    if (actor.role !== "admin" && actor.role !== "ops") {
+      throw new Error("Forbidden: only authorized staff can approve check-ins");
+    }
+    const rec = this.checkins.get(checkinId);
+    if (!rec) return null;
+
+    const now = new Date().toISOString();
+    rec.approvedBy = actor.email;
+    rec.approvedAt = now;
+    rec.updatedAt = now;
+    this.checkins.set(rec.id, rec);
+
+    this.recordAudit({
+      checkinId,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "approve_checkin",
+      details: "Admin approved submitted guest document",
+    });
+
+    trySupabaseSync(async () => {
+      await getSupabaseAdmin()
+        .from("building_checkins")
+        .update({
+          approved_by: rec.approvedBy,
+          approved_at: rec.approvedAt,
+          updated_at: rec.updatedAt,
+        })
+        .eq("id", rec.id);
+    });
+
+    let linkClosed = false;
+    if (rec.linkId) {
+      const link = this.links.get(rec.linkId);
+      if (link && link.status === "active") {
+        const linkCheckins = Array.from(this.checkins.values()).filter((c) => c.linkId === link.id);
+        const allApproved = linkCheckins.length > 0 && linkCheckins.every((c) => Boolean(c.approvedAt));
+        if (allApproved && link.submittedCount >= link.maxGuests) {
+          link.status = "approved";
+          link.approvedBy = actor.email;
+          link.approvedAt = now;
+          this.links.set(link.id, link);
+          linkClosed = true;
+          trySupabaseSync(async () => {
+            await getSupabaseAdmin()
+              .from("building_guard_links")
+              .update({
+                status: "approved",
+                approved_by: link.approvedBy,
+                approved_at: link.approvedAt,
+              })
+              .eq("id", link.id);
+          });
+        }
+      }
+    }
+
+    const { documentNumberEnc: _e, ...safe } = rec;
+    return { checkin: safe, linkClosed };
+  }
+
+  approveGuardLink(
+    linkId: string,
+    actor: { email: string; role: string }
+  ): Omit<GuardLinkRecord, "passcodeHash" | "tokenHash"> | null {
+    if (actor.role !== "admin" && actor.role !== "ops") {
+      throw new Error("Forbidden: only authorized staff can approve guard links");
+    }
+    this.ensureSeeded();
+    const link = this.links.get(linkId);
+    if (!link) return null;
+
+    const now = new Date().toISOString();
+    link.status = "approved";
+    link.approvedBy = actor.email;
+    link.approvedAt = now;
+    this.links.set(link.id, link);
+
+    // Also mark all unapproved check-ins from this link as approved
+    this.checkins.forEach((rec) => {
+      if (rec.linkId === link.id && !rec.approvedAt) {
+        rec.approvedBy = actor.email;
+        rec.approvedAt = now;
+        rec.updatedAt = now;
+        this.checkins.set(rec.id, rec);
+        this.recordAudit({
+          checkinId: rec.id,
+          actorEmail: actor.email,
+          actorRole: actor.role,
+          action: "approve_checkin",
+          details: `Approved via guard link ${link.id}`,
+        });
+      }
+    });
+
+    trySupabaseSync(async () => {
+      await getSupabaseAdmin()
+        .from("building_guard_links")
+        .update({
+          status: "approved",
+          approved_by: link.approvedBy,
+          approved_at: link.approvedAt,
+        })
+        .eq("id", link.id);
+    });
+
+    const { passcodeHash: _p, tokenHash: _t, ...safe } = link;
     return safe;
   }
 

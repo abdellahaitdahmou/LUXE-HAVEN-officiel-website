@@ -25,9 +25,13 @@ CREATE TABLE IF NOT EXISTS building_guard_links (
   token_hash TEXT UNIQUE NOT NULL,
   passcode_hash TEXT NOT NULL,
   label TEXT NOT NULL DEFAULT 'Poste Sécurité',
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'rotated', 'revoked', 'expired')),
+  max_guests INTEGER NOT NULL DEFAULT 1,
+  submitted_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'approved', 'rotated', 'revoked', 'expired')),
   expires_at TIMESTAMPTZ NOT NULL,
   last_used_at TIMESTAMPTZ,
+  approved_by TEXT,
+  approved_at TIMESTAMPTZ,
   created_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at TIMESTAMPTZ
@@ -54,6 +58,8 @@ CREATE TABLE IF NOT EXISTS building_checkins (
   official_filing_ref TEXT,
   declared_by TEXT,
   declared_at TIMESTAMPTZ,
+  approved_by TEXT,
+  approved_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -66,7 +72,7 @@ CREATE TABLE IF NOT EXISTS building_checkin_audit_logs (
   checkin_id TEXT NOT NULL REFERENCES building_checkins(id) ON DELETE CASCADE,
   actor_email TEXT NOT NULL,
   actor_role TEXT NOT NULL,
-  action TEXT NOT NULL CHECK (action IN ('reveal_doc_number', 'export_csv', 'mark_declared', 'mark_needs_review')),
+  action TEXT NOT NULL CHECK (action IN ('reveal_doc_number', 'export_csv', 'mark_declared', 'mark_needs_review', 'approve_checkin')),
   details TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

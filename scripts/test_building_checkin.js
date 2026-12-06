@@ -58,6 +58,7 @@ async function run() {
   };
 
   const { isBuildingCheckinLiveMode } = loadTs("src/lib/buildingCheckin/config.ts");
+  const { parseOcrTextForFields, DOCUMENT_TRAINING_EXAMPLES } = loadTs("src/lib/buildingCheckin/ocrScanner.ts");
   const { generateGuardToken, hashToken, maskDocumentNumber, encryptDocumentNumber, decryptDocumentNumber } =
     loadTs("src/lib/buildingCheckin/crypto.ts");
   const { signGuardClaims, verifyGuardClaims } = loadTs("src/lib/buildingCheckin/auth.ts");
@@ -206,6 +207,99 @@ async function run() {
 
   const declared = buildingCheckinStore.markDeclared(sub1.checkin.id, "DGSN-2026-8891", { email: "admin@luxehaven.ma", role: "admin" });
   check(declared && declared.status === "declared" && declared.officialFilingRef === "DGSN-2026-8891", "Manager can record official filing reference to mark Declared");
+
+  // 10. Multi-guest quota & Admin Approval closing the link
+  const { link: multiLink, rawToken: multiRaw } = await buildingCheckinStore.createGuardLink({
+    buildingId: b1.id,
+    maxGuests: 2,
+  });
+  const g1 = buildingCheckinStore.submitCheckin({
+    buildingId: b1.id,
+    propertyId: "PROP-A1",
+    linkId: multiLink.id,
+    idempotencyKey: "idem-multi-1",
+    documentType: "passport",
+    fullName: "GUEST ONE DEMO",
+    documentNumber: "PA111111",
+    ocrUsed: true,
+    confirmedByGuard: true,
+    isDemo: true,
+  });
+  const g2 = buildingCheckinStore.submitCheckin({
+    buildingId: b1.id,
+    propertyId: "PROP-A1",
+    linkId: multiLink.id,
+    idempotencyKey: "idem-multi-2",
+    documentType: "passport",
+    fullName: "GUEST TWO DEMO",
+    documentNumber: "PA222222",
+    ocrUsed: true,
+    confirmedByGuard: true,
+    isDemo: true,
+  });
+  let thirdGuestBlocked = false;
+  try {
+    buildingCheckinStore.submitCheckin({
+      buildingId: b1.id,
+      propertyId: "PROP-A1",
+      linkId: multiLink.id,
+      idempotencyKey: "idem-multi-3",
+      documentType: "passport",
+      fullName: "GUEST THREE DEMO",
+      documentNumber: "PA333333",
+      ocrUsed: true,
+      confirmedByGuard: true,
+      isDemo: true,
+    });
+  } catch {
+    thirdGuestBlocked = true;
+  }
+  check(thirdGuestBlocked, "Guard link blocks submissions beyond assigned maxGuests");
+  check(buildingCheckinStore.validateRawToken(multiRaw).valid === true, "Link remains valid until admin approves");
+
+  const app1 = buildingCheckinStore.approveCheckin(g1.checkin.id, { email: "admin@luxehaven.ma", role: "admin" });
+  check(app1 && app1.linkClosed === false, "Approving 1 of 2 guests keeps link open until all are approved");
+  const app2 = buildingCheckinStore.approveCheckin(g2.checkin.id, { email: "admin@luxehaven.ma", role: "admin" });
+  check(app2 && app2.linkClosed === true, "Approving final guest closes the guard link");
+  check(
+    buildingCheckinStore.validateRawToken(multiRaw).valid === false &&
+      buildingCheckinStore.validateRawToken(multiRaw).reason === "approved",
+    "Approved guard link is invalidated and cannot be reused"
+  );
+
+  // 11. Multi-format OCR parser accuracy across training examples & noisy OCR
+  const pMar = parseOcrTextForFields(DOCUMENT_TRAINING_EXAMPLES.passport_td3_morocco.sample, "passport");
+  check(
+    pMar && pMar.fullName === "KARIM BENALI" && pMar.documentNumber === "DM9042187" && pMar.confidence === "high",
+    "Parses Moroccan Passport TD3 MRZ accurately"
+  );
+
+  const pFra = parseOcrTextForFields(DOCUMENT_TRAINING_EXAMPLES.passport_td3_france.sample, "passport");
+  check(
+    pFra && pFra.fullName === "JEAN PIERRE DUPONT" && pFra.documentNumber === "21AB45892",
+    "Parses French Passport TD3 MRZ accurately"
+  );
+
+  const pNoisy = parseOcrTextForFields(
+    "ROYAUME DU MAROC\nP < MAR BENALI << KARIM <<<<<<<<<<\nDM9042187 4 MAR 9O0514 2 M 3OO514 8 <<<<<< O2",
+    "passport"
+  );
+  check(
+    pNoisy && pNoisy.fullName === "KARIM BENALI" && pNoisy.documentNumber === "DM9042187",
+    "Recovers from noisy MRZ spacing and O/0 OCR confusion"
+  );
+
+  const idTd1 = parseOcrTextForFields(DOCUMENT_TRAINING_EXAMPLES.id_td1_morocco_cine_back.sample, "national_id");
+  check(
+    idTd1 && idTd1.fullName === "NADIA EL AMRANI" && idTd1.documentNumber === "AB123456",
+    "Parses Moroccan CINe TD1 3-line MRZ accurately"
+  );
+
+  const idFront = parseOcrTextForFields(DOCUMENT_TRAINING_EXAMPLES.id_morocco_cin_front.sample, "national_id");
+  check(
+    idFront && idFront.fullName === "NADIA EL AMRANI" && idFront.documentNumber === "AB123456",
+    "Parses Moroccan CIN front visual zone accurately"
+  );
 
   console.log(`\nResult: ${passed}/${total} tests passed.`);
 }

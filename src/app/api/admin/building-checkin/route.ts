@@ -55,6 +55,8 @@ export async function POST(req: NextRequest) {
         address: body.address,
         notes: body.notes,
         propertyIds: Array.isArray(body.propertyIds) ? body.propertyIds : [],
+        propertyLabels:
+          body.propertyLabels && typeof body.propertyLabels === "object" ? body.propertyLabels : undefined,
       });
       return NextResponse.json({ status: "success", building });
     }
@@ -66,6 +68,8 @@ export async function POST(req: NextRequest) {
         address: body.address,
         notes: body.notes,
         propertyIds: Array.isArray(body.propertyIds) ? body.propertyIds : undefined,
+        propertyLabels:
+          body.propertyLabels && typeof body.propertyLabels === "object" ? body.propertyLabels : undefined,
       });
       if (!updated) return NextResponse.json({ error: "Building not found" }, { status: 404 });
       return NextResponse.json({ status: "success", building: updated });
@@ -76,6 +80,7 @@ export async function POST(req: NextRequest) {
         buildingId: String(body.buildingId || ""),
         label: body.label,
         passcode: body.passcode,
+        maxGuests: body.maxGuests,
         expiresInHours: body.expiresInHours,
         createdBy: actor.email,
       });
@@ -101,6 +106,18 @@ export async function POST(req: NextRequest) {
 
     if (action === "reveal_doc") {
       const res = buildingCheckinStore.revealDocumentNumber(String(body.checkinId || ""), actor);
+      if (!res) return NextResponse.json({ error: "Check-in not found" }, { status: 404 });
+      return NextResponse.json({ status: "success", ...res });
+    }
+
+    if (action === "approve_link") {
+      const approved = buildingCheckinStore.approveGuardLink(String(body.linkId || ""), actor);
+      if (!approved) return NextResponse.json({ error: "Link not found" }, { status: 404 });
+      return NextResponse.json({ status: "success", link: approved });
+    }
+
+    if (action === "approve_checkin") {
+      const res = buildingCheckinStore.approveCheckin(String(body.checkinId || ""), actor);
       if (!res) return NextResponse.json({ error: "Check-in not found" }, { status: 404 });
       return NextResponse.json({ status: "success", ...res });
     }

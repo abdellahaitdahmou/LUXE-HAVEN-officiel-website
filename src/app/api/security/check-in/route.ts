@@ -106,15 +106,30 @@ export async function POST(req: NextRequest) {
       }).catch(() => {});
     }
 
+    const updatedLink = buildingCheckinStore.getGuardLink(session.linkId);
+    const linkQuota = updatedLink
+      ? {
+          maxGuests: updatedLink.maxGuests,
+          submittedCount: updatedLink.submittedCount,
+          remainingGuests: Math.max(0, updatedLink.maxGuests - updatedLink.submittedCount),
+        }
+      : undefined;
+
     return NextResponse.json({
       status: "success",
       referenceCode: checkin.referenceCode,
       duplicate,
       isDemo,
+      linkQuota,
     });
   } catch (err: any) {
+    const msg = String(err?.message || "");
     return NextResponse.json(
-      { error: "Impossible d'enregistrer l'arrivée." },
+      {
+        error: msg.startsWith("Nombre maximum")
+          ? msg
+          : "Impossible d'enregistrer l'arrivée.",
+      },
       { status: 400 }
     );
   }

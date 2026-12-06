@@ -14,7 +14,7 @@ import { db } from "@/lib/store/database";
 
 export const dynamic = "force-dynamic";
 
-function buildBuildingScopeResponse(buildingId: string) {
+function buildBuildingScopeResponse(buildingId: string, linkId?: string) {
   const building = buildingCheckinStore.getBuilding(buildingId);
   if (!building) return null;
 
@@ -22,12 +22,30 @@ function buildBuildingScopeResponse(buildingId: string) {
   const apartments = building.propertyIds
     .map((pid) => allProps.find((p) => p.id === pid))
     .filter(Boolean)
-    .map((p) => ({ id: p!.id, name: p!.name }));
+    .map((p) => ({
+      id: p!.id,
+      // Never expose marketing listing titles to guards — only the building/unit address
+      name:
+        building.propertyLabels?.[p!.id]?.trim() ||
+        p!.address?.trim() ||
+        building.address?.trim() ||
+        "Appartement",
+    }));
+
+  const link = linkId ? buildingCheckinStore.getGuardLink(linkId) : null;
+  const linkQuota = link
+    ? {
+        maxGuests: link.maxGuests,
+        submittedCount: link.submittedCount,
+        remainingGuests: Math.max(0, link.maxGuests - link.submittedCount),
+      }
+    : { maxGuests: 1, submittedCount: 0, remainingGuests: 1 };
 
   const liveModeEnabled = isBuildingCheckinLiveMode();
   return {
     building: { id: building.id, name: building.name, city: building.city },
     apartments,
+    linkQuota,
     liveModeEnabled,
     demoSamples: liveModeEnabled ? [] : DEMO_CHECKIN_SAMPLES,
   };
@@ -39,7 +57,7 @@ export async function GET(req: NextRequest) {
   const sessionToken = req.cookies.get(GUARD_SESSION_COOKIE)?.value;
   const session = await verifyGuardClaims<GuardSessionClaims>(sessionToken, "session");
   if (session && buildingCheckinStore.isLinkActive(session.linkId, session.buildingId)) {
-    const scope = buildBuildingScopeResponse(session.buildingId);
+    const scope = buildBuildingScopeResponse(session.buildingId, session.linkId);
     if (scope) {
       return NextResponse.json({ authenticated: true, ...scope });
     }
@@ -75,7 +93,9 @@ export async function POST(req: NextRequest) {
     const check = buildingCheckinStore.validateRawToken(String(token || ""));
     if (!check.valid || !check.link || !check.building) {
       const msg =
-        check.reason === "revoked"
+        check.reason === "approved"
+          ? "Ce lien a déjà été validé et clôturé par l'administrateur."
+          : check.reason === "revoked"
           ? "Ce lien de sécurité a été révoqué."
           : check.reason === "rotated"
           ? "Ce lien a été remplacé par un nouveau lien."
@@ -144,7 +164,7 @@ export async function POST(req: NextRequest) {
       verifiedBy,
     });
 
-    const scope = buildBuildingScopeResponse(challenge.buildingId);
+    const scope = buildBuildingScopeResponse(challenge.buildingId, challenge.linkId);
     const res = NextResponse.json({ authenticated: true, ...scope });
     res.cookies.set(GUARD_SESSION_COOKIE, sessionCookie, {
       httpOnly: true,

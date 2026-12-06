@@ -56,6 +56,11 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
   const [hasStaffSession, setHasStaffSession] = useState(false);
   const [liveModeEnabled, setLiveModeEnabled] = useState(false);
   const [demoSamples, setDemoSamples] = useState<DemoSample[]>([]);
+  const [linkQuota, setLinkQuota] = useState<{
+    maxGuests: number;
+    submittedCount: number;
+    remainingGuests: number;
+  }>({ maxGuests: 1, submittedCount: 0, remainingGuests: 1 });
 
   // Verification form
   const [passcode, setPasscode] = useState("");
@@ -149,6 +154,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
         if (data.authenticated) {
           setApartments(data.apartments || []);
           setDemoSamples(data.demoSamples || []);
+          if (data.linkQuota) setLinkQuota(data.linkQuota);
           if (data.apartments?.length === 1) setPropertyId(data.apartments[0].id);
           setPhase("ready");
         } else {
@@ -189,6 +195,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
       setBuilding(data.building);
       setApartments(data.apartments || []);
       setDemoSamples(data.demoSamples || []);
+      if (data.linkQuota) setLinkQuota(data.linkQuota);
       setLiveModeEnabled(Boolean(data.liveModeEnabled));
       if (data.apartments?.length === 1) setPropertyId(data.apartments[0].id);
       setPhase("ready");
@@ -413,6 +420,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
       setIdempotencyKey(makeIdempotencyKey());
       setReceiptCode(data.referenceCode);
       setReceiptDuplicate(Boolean(data.duplicate));
+      if (data.linkQuota) setLinkQuota(data.linkQuota);
       setPhase("receipt");
     } catch {
       setErrorMsg("Erreur réseau. Vous pouvez réessayer sans risque de doublon.");
@@ -541,8 +549,37 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
           </div>
         )}
 
-        {phase === "ready" && (
+        {phase === "ready" && linkQuota.remainingGuests <= 0 && (
+          <div className="bg-white rounded-3xl border border-emerald-200 p-7 text-center space-y-4 shadow-sm">
+            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <h2 className="font-serif text-xl font-bold text-[#211D18]">
+              Tous les voyageurs ({linkQuota.submittedCount} / {linkQuota.maxGuests}) ont été scannés
+            </h2>
+            <p className="text-xs text-[#6E655B]">
+              Les documents ont été envoyés à Luxe Haven et sont en attente de validation par l&apos;administrateur. Aucun autre passeport ne peut être ajouté sur ce lien.
+            </p>
+          </div>
+        )}
+
+        {phase === "ready" && linkQuota.remainingGuests > 0 && (
           <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-[#E5DED1] p-5 sm:p-6 space-y-5 shadow-sm">
+            {/* Guest Quota Progress */}
+            <div className="p-3.5 rounded-2xl bg-[#1C1814] text-[#FAF7EF] flex items-center justify-between text-xs">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-[#DFBA69] font-bold">
+                  Quota du lien
+                </div>
+                <div className="font-bold text-sm mt-0.5">
+                  Voyageur {Math.min(linkQuota.submittedCount + 1, linkQuota.maxGuests)} sur {linkQuota.maxGuests}
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#DFBA69] text-[#1C1814] font-bold text-xs">
+                {linkQuota.remainingGuests} restant{linkQuota.remainingGuests > 1 ? "s" : ""}
+              </span>
+            </div>
+
             {errorMsg && (
               <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
                 {errorMsg}
@@ -571,10 +608,10 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
               </div>
             )}
 
-            {/* 1. Select Apartment */}
+            {/* 1. Select Address / Apartment */}
             <div className="space-y-1.5">
               <label className="block text-xs font-bold uppercase tracking-wider text-[#6E655B]">
-                1. Appartement du bâtiment *
+                1. Adresse / Appartement du bâtiment *
               </label>
               <select
                 required
@@ -582,7 +619,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
                 onChange={(e) => setPropertyId(e.target.value)}
                 className="w-full min-h-[54px] px-4 rounded-2xl border border-[#E5DED1] bg-white text-sm font-bold focus:ring-2 focus:ring-[#76531E] focus:outline-none"
               >
-                <option value="">Sélectionner un appartement...</option>
+                <option value="">Sélectionner une adresse...</option>
                 {apartments.map((apt) => (
                   <option key={apt.id} value={apt.id}>
                     {apt.name}
@@ -814,17 +851,23 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
               </div>
               <div className="font-mono text-2xl font-bold text-[#76531E] mt-1">{receiptCode}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setReceiptCode("");
-                setReceiptDuplicate(false);
-                setPhase("ready");
-              }}
-              className="w-full min-h-[54px] rounded-2xl bg-[#1C1814] text-[#DFBA69] font-bold text-sm"
-            >
-              Enregistrer un autre visiteur
-            </button>
+            {linkQuota.remainingGuests > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setReceiptCode("");
+                  setReceiptDuplicate(false);
+                  setPhase("ready");
+                }}
+                className="w-full min-h-[54px] rounded-2xl bg-[#1C1814] text-[#DFBA69] font-bold text-sm"
+              >
+                Scanner le voyageur suivant ({linkQuota.remainingGuests} restant{linkQuota.remainingGuests > 1 ? "s" : ""})
+              </button>
+            ) : (
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
+                Tous les passeports prévus ({linkQuota.submittedCount} / {linkQuota.maxGuests}) ont été envoyés. En attente de validation par l&apos;administrateur.
+              </div>
+            )}
           </div>
         )}
       </div>

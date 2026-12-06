@@ -60,12 +60,14 @@ function AdminBuildingCheckinContent() {
   const [bldAddress, setBldAddress] = useState("");
   const [bldNotes, setBldNotes] = useState("");
   const [bldPropertyIds, setBldPropertyIds] = useState<string[]>([]);
+  const [bldPropertyLabels, setBldPropertyLabels] = useState<Record<string, string>>({});
 
   // Guard link form
   const [linkBuildingId, setLinkBuildingId] = useState("");
   const [linkLabel, setLinkLabel] = useState("Poste Sécurité Entrée");
   const [linkPasscode, setLinkPasscode] = useState("");
-  const [linkHours, setLinkHours] = useState(24 * 30);
+  const [linkMaxGuests, setLinkMaxGuests] = useState(1);
+  const [linkHours, setLinkHours] = useState(24 * 365);
   const [newlyGenerated, setNewlyGenerated] = useState<{
     url: string;
     passcode: string;
@@ -138,6 +140,7 @@ function AdminBuildingCheckinContent() {
               address: bldAddress,
               notes: bldNotes,
               propertyIds: bldPropertyIds,
+              propertyLabels: bldPropertyLabels,
             }
           : {
               action: "create_building",
@@ -146,6 +149,7 @@ function AdminBuildingCheckinContent() {
               address: bldAddress,
               notes: bldNotes,
               propertyIds: bldPropertyIds,
+              propertyLabels: bldPropertyLabels,
             }
       ),
     });
@@ -163,6 +167,7 @@ function AdminBuildingCheckinContent() {
     setBldAddress("");
     setBldNotes("");
     setBldPropertyIds([]);
+    setBldPropertyLabels({});
     await loadData();
   };
 
@@ -173,6 +178,7 @@ function AdminBuildingCheckinContent() {
     setBldAddress(b.address || "");
     setBldNotes(b.notes || "");
     setBldPropertyIds(b.propertyIds || []);
+    setBldPropertyLabels(b.propertyLabels || {});
   };
 
   const handleGenerateLink = async (e: React.FormEvent) => {
@@ -186,6 +192,7 @@ function AdminBuildingCheckinContent() {
         buildingId: linkBuildingId,
         label: linkLabel,
         passcode: linkPasscode || undefined,
+        maxGuests: linkMaxGuests,
         expiresInHours: linkHours,
       }),
     });
@@ -203,7 +210,10 @@ function AdminBuildingCheckinContent() {
     await loadData();
   };
 
-  const handleLinkAction = async (action: "rotate_link" | "expire_link" | "revoke_link", linkId: string) => {
+  const handleLinkAction = async (
+    action: "rotate_link" | "expire_link" | "revoke_link" | "approve_link",
+    linkId: string
+  ) => {
     setFeedback(null);
     const res = await fetch("/api/admin/building-checkin", {
       method: "POST",
@@ -221,9 +231,35 @@ function AdminBuildingCheckinContent() {
       const bName = buildingMap.get(data.link.buildingId)?.name || data.link.buildingId;
       setNewlyGenerated({ url: fullUrl, passcode: data.passcode, buildingName: bName });
       setFeedback({ type: "success", text: "Link rotated! Old link is now permanently invalidated." });
+    } else if (action === "approve_link") {
+      setFeedback({
+        type: "success",
+        text: "Documents approved! The guard link is now closed and invalidated.",
+      });
     } else {
       setFeedback({ type: "success", text: `Link updated (${action.replace("_link", "")}).` });
     }
+    await loadData();
+  };
+
+  const handleApproveCheckin = async (checkinId: string) => {
+    setFeedback(null);
+    const res = await fetch("/api/admin/building-checkin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "approve_checkin", checkinId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({ type: "error", text: data.error || "Approval failed" });
+      return;
+    }
+    setFeedback({
+      type: "success",
+      text: data.linkClosed
+        ? "Check-in approved! All guests for this link are approved and the link is now closed."
+        : "Check-in approved!",
+    });
     await loadData();
   };
 
@@ -429,29 +465,50 @@ function AdminBuildingCheckinContent() {
             </div>
             <div>
               <label className="block text-[10px] font-bold uppercase text-brand-taupe mb-1">
-                Assign Properties ({bldPropertyIds.length} selected)
+                Assign Properties ({bldPropertyIds.length} selected) — Guard sees only Address
               </label>
-              <div className="max-h-52 overflow-y-auto border border-brand-stone rounded-xl p-2 space-y-1 bg-brand-ivory/40">
+              <div className="max-h-60 overflow-y-auto border border-brand-stone rounded-xl p-2 space-y-1.5 bg-brand-ivory/40">
                 {properties.map((p) => {
                   const checked = bldPropertyIds.includes(p.id);
                   return (
-                    <label
-                      key={p.id}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          setBldPropertyIds((prev) =>
-                            e.target.checked ? [...prev, p.id] : prev.filter((id) => id !== p.id)
-                          );
-                        }}
-                      />
-                      <span className="truncate font-medium">
-                        {p.name} <span className="text-brand-taupe">(#{p.id})</span>
-                      </span>
-                    </label>
+                    <div key={p.id} className="rounded-lg hover:bg-white p-1.5 space-y-1">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const isChecked = e.target.checked;
+                            setBldPropertyIds((prev) =>
+                              isChecked ? [...prev, p.id] : prev.filter((id) => id !== p.id)
+                            );
+                            if (isChecked && !bldPropertyLabels[p.id]) {
+                              setBldPropertyLabels((prev) => ({
+                                ...prev,
+                                [p.id]: p.address || "",
+                              }));
+                            }
+                          }}
+                        />
+                        <span className="truncate font-medium">
+                          {p.address || p.name}{" "}
+                          <span className="text-brand-taupe">({p.name})</span>
+                        </span>
+                      </label>
+                      {checked && (
+                        <input
+                          type="text"
+                          value={bldPropertyLabels[p.id] ?? p.address ?? ""}
+                          onChange={(e) =>
+                            setBldPropertyLabels((prev) => ({
+                              ...prev,
+                              [p.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Guard-facing address / unit (e.g. Résidence Arwa, Appt 3)"
+                          className="w-full min-h-[34px] px-2.5 text-[11px] bg-white border border-brand-stone rounded-lg"
+                        />
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -563,17 +620,30 @@ function AdminBuildingCheckinContent() {
             </div>
             <div>
               <label className="block text-[10px] font-bold uppercase text-brand-taupe mb-1">
-                Expiry
+                Number of Guests
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={linkMaxGuests}
+                onChange={(e) => setLinkMaxGuests(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                className="w-full min-h-[42px] px-3 border border-brand-stone rounded-xl font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-brand-taupe mb-1">
+                Validity
               </label>
               <select
                 value={linkHours}
                 onChange={(e) => setLinkHours(Number(e.target.value))}
                 className="w-full min-h-[42px] px-3 border border-brand-stone rounded-xl bg-white"
               >
-                <option value={24}>24 Hours</option>
-                <option value={24 * 7}>7 Days</option>
-                <option value={24 * 30}>30 Days</option>
-                <option value={24 * 90}>90 Days</option>
+                <option value={24 * 365}>Until Admin Approves</option>
+                <option value={24}>24 Hours Max</option>
+                <option value={24 * 7}>7 Days Max</option>
+                <option value={24 * 30}>30 Days Max</option>
               </select>
             </div>
             <button type="submit" className="btn-luxe-primary h-[42px] rounded-xl px-4">
@@ -634,8 +704,8 @@ function AdminBuildingCheckinContent() {
               <thead className="bg-brand-ivory border-b border-brand-stone text-[10px] uppercase font-bold text-brand-taupe">
                 <tr>
                   <th className="p-4">Building &amp; Label</th>
+                  <th className="p-4">Guests Scanned</th>
                   <th className="p-4">Status</th>
-                  <th className="p-4">Expires</th>
                   <th className="p-4">Last Used</th>
                   <th className="p-4 text-right">Actions</th>
                 </tr>
@@ -651,26 +721,46 @@ function AdminBuildingCheckinContent() {
                         {l.label} • <code>{l.id}</code>
                       </div>
                     </td>
+                    <td className="p-4 font-mono font-bold text-xs">
+                      <span className="px-2.5 py-1 rounded-full bg-brand-ivory border border-brand-stone">
+                        {l.submittedCount || 0} / {l.maxGuests || 1}
+                      </span>
+                    </td>
                     <td className="p-4">
                       <span
                         className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                          l.status === "active"
+                          l.status === "approved"
+                            ? "bg-emerald-600 text-white"
+                            : l.status === "active" && (l.submittedCount || 0) > 0
+                            ? "bg-amber-100 text-amber-900"
+                            : l.status === "active"
                             ? "bg-emerald-100 text-emerald-800"
                             : l.status === "rotated"
                             ? "bg-blue-100 text-blue-800"
                             : "bg-rose-100 text-rose-800"
                         }`}
                       >
-                        {l.status}
+                        {l.status === "approved"
+                          ? "Approved (Closed)"
+                          : l.status === "active" && (l.submittedCount || 0) >= (l.maxGuests || 1)
+                          ? "Ready for Approval"
+                          : l.status}
                       </span>
                     </td>
-                    <td className="p-4 font-mono text-[11px]">{l.expiresAt?.slice(0, 16).replace("T", " ")}</td>
                     <td className="p-4 font-mono text-[11px]">
                       {l.lastUsedAt ? l.lastUsedAt.slice(0, 16).replace("T", " ") : "Never"}
                     </td>
                     <td className="p-4 text-right space-x-1.5 whitespace-nowrap">
                       {l.status === "active" && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => handleLinkAction("approve_link", l.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Approve</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleLinkAction("rotate_link", l.id)}
@@ -820,21 +910,28 @@ function AdminBuildingCheckinContent() {
                         </div>
                       </td>
                       <td className="p-4">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                            c.status === "declared"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : c.status === "needs_review"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-blue-100 text-blue-800"
-                          }`}
-                        >
-                          {c.status === "needs_review"
-                            ? "Needs review"
-                            : c.status === "declared"
-                            ? "Declared"
-                            : "Received"}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                              c.status === "declared"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : c.status === "needs_review"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-blue-100 text-blue-800"
+                            }`}
+                          >
+                            {c.status === "needs_review"
+                              ? "Needs review"
+                              : c.status === "declared"
+                              ? "Declared"
+                              : "Received"}
+                          </span>
+                          {c.approvedAt && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold uppercase">
+                              Approved
+                            </span>
+                          )}
+                        </div>
                         {c.officialFilingRef && (
                           <div className="text-[10px] font-mono text-emerald-800 mt-1">
                             Filing: {c.officialFilingRef}
@@ -842,6 +939,16 @@ function AdminBuildingCheckinContent() {
                         )}
                       </td>
                       <td className="p-4 text-right space-x-1.5 whitespace-nowrap">
+                        {!c.approvedAt && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveCheckin(c.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold inline-flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Approve</span>
+                          </button>
+                        )}
                         {c.status !== "needs_review" && c.status !== "declared" && (
                           <button
                             type="button"
