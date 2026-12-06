@@ -643,3 +643,71 @@ export async function sendGuestCheckInUnlockedEmail(
 
   return deliverEmail({ to: [guestEmail], subject, html, text });
 }
+
+/**
+ * Privacy-minimized alert sent to configured manager Gmail / staff address
+ * when a building guard submits an arrival check-in.
+ * Contains ONLY building label, internal reference, and secure dashboard link.
+ * Never includes guest name, document number, or photo.
+ */
+export async function sendBuildingCheckinAlertEmail(input: {
+  buildingName: string;
+  referenceCode: string;
+  isDemo: boolean;
+}): Promise<{ sent: boolean; recipients: string[]; reason?: string }> {
+  const recipients = getManagerEmails();
+  if (recipients.length === 0) {
+    return { sent: false, recipients: [], reason: "No manager email addresses found" };
+  }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.luxehaven.ma").replace(/\/$/, "");
+  const dashboardUrl = `${appUrl}/admin/building-checkin`;
+  const modeLabel = input.isDemo ? "DEMO MODE" : "LIVE";
+  const subject = `[Luxe Haven] Building Check-in Ready (${input.referenceCode}) — ${input.buildingName}`;
+
+  const rows = buildDetailRows([
+    { label: "Building", value: escapeHtml(input.buildingName) },
+    { label: "Internal Reference", value: `<span style="font-family:monospace;">${escapeHtml(input.referenceCode)}</span>`, highlight: true },
+    { label: "Environment", value: escapeHtml(modeLabel) },
+  ]);
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">A building check-in submission is ready for review in your secure Luxe Haven dashboard.</p>
+    <div style="background-color:#FAF7EF; border:1px solid #E5DED1; border-radius:14px; padding:16px 20px; margin-bottom:18px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        ${rows}
+      </table>
+    </div>
+    <p style="margin:0 0 18px; font-size:12px; color:#6E655B;">
+      For guest privacy and CNDP compliance, no identity fields or document numbers are included in email notifications.
+    </p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+      <tr>
+        <td>
+          <a href="${dashboardUrl}" style="display:inline-block; background-color:#211D18; color:#DFBA69; text-decoration:none; padding:12px 22px; border-radius:8px; font-size:13px; font-weight:700;">
+            Open Building Check-in Dashboard
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = buildLuxeEmailLayout({
+    preheader: `Check-in ${input.referenceCode} is ready for ${input.buildingName}.`,
+    eyebrow: "Building Check-in Alert",
+    title: "New Check-in Ready for Review",
+    badgeText: input.isDemo ? "Demo" : "Received",
+    badgeBg: input.isDemo ? "#D97706" : "#DFBA69",
+    badgeColor: input.isDemo ? "#FFFFFF" : "#181511",
+    bodyHtml,
+  });
+
+  const text = [
+    `A building check-in is ready for review (${modeLabel}).`,
+    `Building: ${input.buildingName}`,
+    `Internal Reference: ${input.referenceCode}`,
+    `Review securely in dashboard: ${dashboardUrl}`,
+  ].join("\n");
+
+  return deliverEmail({ to: recipients, subject, html, text });
+}

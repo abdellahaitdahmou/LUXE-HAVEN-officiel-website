@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AdminRole } from "./AdminHeader";
@@ -20,6 +20,9 @@ import {
   X,
   KeyRound,
   Link2,
+  Building2,
+  QrCode,
+  ClipboardCheck,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -38,6 +41,18 @@ export function AdminSidebar({
   onToggleDesktop,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const [currentTab, setCurrentTab] = useState("");
+
+  useEffect(() => {
+    const syncTab = () => {
+      if (typeof window !== "undefined") {
+        setCurrentTab(new URLSearchParams(window.location.search).get("tab") || "");
+      }
+    };
+    syncTab();
+    window.addEventListener("popstate", syncTab);
+    return () => window.removeEventListener("popstate", syncTab);
+  }, [pathname]);
 
   const navGroups = [
     {
@@ -50,6 +65,14 @@ export function AdminSidebar({
         { label: "Airbnb iCal Sync", href: "/admin/airbnb-sync", icon: Link2, roles: ["admin", "ops"] },
         { label: "Check-In Templates", href: "/admin/check-in-templates", icon: KeyRound, roles: ["admin", "ops"] },
         { label: "Guest Inbox", href: "/admin/inbox", icon: Mail, roles: ["admin", "ops"] },
+      ],
+    },
+    {
+      title: "Building Check-in",
+      items: [
+        { label: "Buildings", href: "/admin/building-checkin?tab=buildings", icon: Building2, roles: ["admin", "ops"] },
+        { label: "Guard Links", href: "/admin/building-checkin?tab=links", icon: QrCode, roles: ["admin", "ops"] },
+        { label: "Check-ins", href: "/admin/building-checkin?tab=checkins", icon: ClipboardCheck, roles: ["admin", "ops"] },
       ],
     },
     {
@@ -107,13 +130,20 @@ export function AdminSidebar({
                 {group.title}
               </div>
               {visibleItems.map((item) => {
-                const isActive = pathname === item.href;
+                const [itemPath, itemQuery] = item.href.split("?");
+                const itemTab = itemQuery ? new URLSearchParams(itemQuery).get("tab") : "";
+                const isActive = itemTab
+                  ? pathname === itemPath && (currentTab === itemTab || (!currentTab && itemTab === "buildings"))
+                  : pathname === item.href;
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={onCloseMobile}
+                    onClick={() => {
+                      if (itemTab) setCurrentTab(itemTab);
+                      onCloseMobile?.();
+                    }}
                     className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs transition-all duration-200 ${
                       isActive
                         ? "bg-gradient-to-r from-[#DFBA69] via-[#E7CA83] to-[#DFBA69] text-[#181511] font-bold shadow-[0_8px_20px_-6px_rgba(223,186,105,0.55)]"
