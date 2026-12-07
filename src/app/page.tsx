@@ -296,10 +296,10 @@ export default function HomePage() {
           </div>
           <Link
             href="/search"
-            className="btn-luxe-secondary px-5 py-2.5 min-h-[44px] rounded-full text-xs tracking-wide group"
+            className="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-7 py-3.5 min-h-[48px] rounded-full bg-[#1C1814] text-[#DFBA69] hover:bg-[#2D261F] text-sm font-bold tracking-wide shadow-md hover:shadow-xl transition-all group"
           >
             <span>{t.home.exploreAll.replace("{count}", String(publishedProperties.length || 20))}</span>
-            <ArrowRight className="w-3.5 h-3.5 text-brand-bronze group-hover:text-brand-gold transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="w-4 h-4 text-[#DFBA69] transition-transform group-hover:translate-x-1" />
           </Link>
         </div>
 
