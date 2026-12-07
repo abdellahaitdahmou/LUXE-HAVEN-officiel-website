@@ -85,6 +85,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
   const scanBusyRef = useRef(false);
   const scanAttemptsRef = useRef(0);
   const cameraActiveRef = useRef(false);
+  const lastCandidateRef = useRef<{ fullName: string; documentNumber: string } | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [isAutoScanning, setIsAutoScanning] = useState(false);
   const [scanPausedError, setScanPausedError] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
 
   const stopCamera = () => {
     cameraActiveRef.current = false;
+    lastCandidateRef.current = null;
     setIsAutoScanning(false);
     if (scanTimerRef.current) {
       clearTimeout(scanTimerRef.current);
@@ -248,6 +250,25 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       if (parsed) {
+        const prev = lastCandidateRef.current;
+        const agreedAcrossFrames =
+          prev &&
+          prev.documentNumber === parsed.documentNumber &&
+          prev.fullName === parsed.fullName;
+
+        // Require 2-frame consensus for auto-scan (or high-confidence ICAO check-digit match on manual capture)
+        if (!agreedAcrossFrames && !(manualTrigger && parsed.confidence === "high")) {
+          lastCandidateRef.current = {
+            fullName: parsed.fullName,
+            documentNumber: parsed.documentNumber,
+          };
+          setOcrNotice({
+            type: "info",
+            text: "Vérification de précision en cours — maintenez le document stable...",
+          });
+          return false;
+        }
+
         stopCamera();
         setFullName(parsed.fullName);
         setDocumentNumber(parsed.documentNumber);
@@ -257,8 +278,8 @@ export function GuardCheckinClient({ initialToken }: GuardCheckinClientProps) {
           type: "success",
           text:
             documentType === "passport"
-              ? "Passeport lu automatiquement ! Vérifiez et confirmez les informations ci-dessous."
-              : "Pièce d'identité lue automatiquement ! Vérifiez et confirmez les informations ci-dessous.",
+              ? "Passeport vérifié automatiquement ! Vérifiez et confirmez les informations ci-dessous."
+              : "Pièce d'identité vérifiée automatiquement ! Vérifiez et confirmez les informations ci-dessous.",
         });
         return true;
       }

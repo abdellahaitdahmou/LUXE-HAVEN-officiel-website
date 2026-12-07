@@ -281,12 +281,21 @@ async function run() {
   );
 
   const pNoisy = parseOcrTextForFields(
-    "ROYAUME DU MAROC\nP < MAR BENALI << KARIM <<<<<<<<<<\nDM9042187 4 MAR 9O0514 2 M 3OO514 8 <<<<<< O2",
+    "ROYAUME DU MAROC\nP < MAR BENALI << KARIM <<<<<<<<<<\nDM9042187 8 MAR 9O0514 5 M 3OO514 8 <<<<<< O2",
     "passport"
   );
   check(
     pNoisy && pNoisy.fullName === "KARIM BENALI" && pNoisy.documentNumber === "DM9042187",
     "Recovers from noisy MRZ spacing and O/0 OCR confusion"
+  );
+
+  const pCorrupted = parseOcrTextForFields(
+    "P<MARBENALI<<KARIM<<<<<<<<<<<<<<<<<<<<<<<<<<\nDM90421888MAR9005142M3005148<<<<<<<<<<<<<<02",
+    "passport"
+  );
+  check(
+    pCorrupted === null,
+    "Rejects corrupted passport number when ICAO 9303 check digit fails"
   );
 
   const idTd1 = parseOcrTextForFields(DOCUMENT_TRAINING_EXAMPLES.id_td1_morocco_cine_back.sample, "national_id");

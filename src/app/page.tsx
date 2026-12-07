@@ -35,8 +35,10 @@ export default function HomePage() {
   const { properties: liveProperties } = useSupabaseProperties();
   const publishedProperties = liveProperties.filter((p) => p.isPublished !== false);
 
-  // Featured properties from Supabase
-  const featuredProperties = publishedProperties.filter((p) => p.isFeatured).slice(0, 4);
+  // Featured properties first, padded with published properties up to 8 cards (2 full rows of 4)
+  const featuredOnly = publishedProperties.filter((p) => p.isFeatured);
+  const nonFeatured = publishedProperties.filter((p) => !p.isFeatured);
+  const featuredProperties = [...featuredOnly, ...nonFeatured].slice(0, 8);
 
   const countByCity = (keyword: string, fallback: number) => {
     if (publishedProperties.length === 0) return fallback;
@@ -134,8 +136,9 @@ export default function HomePage() {
             <source src="/videos/luxury-villa-estate.mp4?v=2" type="video/mp4" />
           </video>
 
-          {/* Crystal-Clear Edge Blend & Soft Central Daylight Halo (keeps luxury villa & pool vivid while ensuring crisp text) */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#FAF7EF]/30 via-transparent to-[#FAF7EF]" />
+          {/* Crystal-Clear Edge Blend & Soft Central Daylight Halo (hides top sky strip on small screens) */}
+          <div className="absolute inset-x-0 top-0 h-40 sm:h-24 bg-gradient-to-b from-[#FAF7EF] via-[#FAF7EF] via-45% sm:via-20% to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#FAF7EF]/45 via-transparent to-[#FAF7EF]" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_56%_42%_at_50%_36%,_rgba(250,247,239,0.78)_0%,_rgba(250,247,239,0.32)_62%,_transparent_100%)]" />
         </div>
 

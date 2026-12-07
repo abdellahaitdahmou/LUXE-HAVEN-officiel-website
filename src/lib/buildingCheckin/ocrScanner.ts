@@ -25,14 +25,14 @@ export const DOCUMENT_TRAINING_EXAMPLES = {
     mrzLine2Pattern: "<DOCNUM9><CHK><NAT3><DOB6><CHK><SEX1><EXP6><CHK><OPT14><CHK>",
     sample: [
       "P<MARBENALI<<KARIM<<<<<<<<<<<<<<<<<<<<<<<<<<",
-      "DM90421878MAR9005142M3005148<<<<<<<<<<<<<<02",
+      "DM90421878MAR9005145M3005148<<<<<<<<<<<<<<02",
     ].join("\n"),
   },
   passport_td3_france: {
     format: "ICAO 9303 TD3 (2x44 MRZ)",
     sample: [
       "P<FRADUPONT<<JEAN<PIERRE<<<<<<<<<<<<<<<<<<<<",
-      "21AB458927FRA8803121M3103125<<<<<<<<<<<<<<04",
+      "21AB458926FRA8803126M3103125<<<<<<<<<<<<<<04",
     ].join("\n"),
   },
   passport_td3_usa_uk: {
@@ -45,7 +45,7 @@ export const DOCUMENT_TRAINING_EXAMPLES = {
   id_td1_morocco_cine_back: {
     format: "ICAO 9303 TD1 (3x30 MRZ - CINe Maroc / EU ID)",
     sample: [
-      "I<MARAB123456<8<<<<<<<<<<<<<<<",
+      "I<MARAB123456<4<<<<<<<<<<<<<<<",
       "9204185F2904182MAR<<<<<<<<<<<4",
       "EL<AMRANI<<NADIA<<<<<<<<<<<<<<",
     ].join("\n"),
@@ -155,22 +155,25 @@ export function parseOcrTextForFields(
       const checkDigit = Number(fixMrzDigits(mrz2[9] || ""));
       const docNum = docRaw.replace(/</g, "").trim();
 
-      const checkValid =
+      // Strict ICAO 9303 check-digit verification: reject any misread passport number
+      const docCheckValid =
         !Number.isNaN(checkDigit) && computeMrzCheckDigit(docRaw) === checkDigit;
 
-      if (fullName.length >= 3 && docNum.length >= 5 && checkValid) {
+      // Also verify DOB check digit when present (positions 13..18, check at 19)
+      let dobCheckValid = true;
+      if (mrz2.length >= 20) {
+        const dobRaw = fixMrzDigits(mrz2.slice(13, 19));
+        const dobChk = Number(fixMrzDigits(mrz2[19] || ""));
+        if (/^\d{6}$/.test(dobRaw) && !Number.isNaN(dobChk)) {
+          dobCheckValid = computeMrzCheckDigit(dobRaw) === dobChk;
+        }
+      }
+
+      if (fullName.length >= 3 && docNum.length >= 5 && docCheckValid && dobCheckValid) {
         return {
           fullName,
           documentNumber: docNum,
           confidence: "high",
-          formatDetected: "PASSPORT_TD3_MRZ",
-        };
-      }
-      if (fullName.length >= 4 && /^[A-Z0-9]{6,9}$/.test(docNum) && parts.length >= 2) {
-        return {
-          fullName,
-          documentNumber: docNum,
-          confidence: "medium",
           formatDetected: "PASSPORT_TD3_MRZ",
         };
       }
@@ -202,8 +205,14 @@ export function parseOcrTextForFields(
   if (td1Line1Idx !== -1) {
     const l1 = compactLines[td1Line1Idx];
     const l3 = compactLines[td1Line1Idx + 2] || compactLines.find((l) => l.includes("<<") && !l.startsWith("I<"));
-    const docRaw = l1.slice(5, 14).replace(/</g, "").trim();
-    if (docRaw.length >= 5 && l3) {
+    const docRaw9 = l1.slice(5, 14);
+    const docCheckChar = l1[14];
+    const docCheckValid =
+      docCheckChar && /[0-9OQDI]/.test(docCheckChar)
+        ? computeMrzCheckDigit(docRaw9) === Number(fixMrzDigits(docCheckChar))
+        : true;
+    const docRaw = docRaw9.replace(/</g, "").trim();
+    if (docRaw.length >= 5 && l3 && docCheckValid) {
       const parts = l3.split(/<<+/);
       const surname = cleanMrzNamePart(parts[0] || "");
       const given = cleanMrzNamePart(parts.slice(1).join(" "));
@@ -345,20 +354,50 @@ export function assessFrameQuality(
  * grayscale conversion + histogram contrast stretch + binarization-friendly boost.
  * Makes MRZ and ID text dramatically clearer for Tesseract.js.
  */
+function computeOtsuThreshold(lums: Uint8Array): number {
+  const hist = new Int32Array(256);
+  for (let i = 0; i < lums.length; i++) hist[lums[i]]++;
+  const total = lums.length;
+  let sum = 0;
+  for (let t = 0; t < 256; t++) sum += t * hist[t];
+
+  let sumB = 0;
+  let wB = 0;
+  let maxVar = 0;
+  let threshold = 128;
+
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (wB === 0) continue;
+    const wF = total - wB;
+    if (wF === 0) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > maxVar) {
+      maxVar = between;
+      threshold = t;
+    }
+  }
+  return threshold;
+}
+
 function buildPreprocessedRoiCanvas(
   sourceCanvas: HTMLCanvasElement,
   cropTopRatio: number,
   cropBottomRatio: number,
   cropLeftRatio = 0.03,
-  cropRightRatio = 0.97
+  cropRightRatio = 0.97,
+  binarize = false
 ): HTMLCanvasElement {
   const sw = Math.max(1, Math.floor(sourceCanvas.width * (cropRightRatio - cropLeftRatio)));
   const sh = Math.max(1, Math.floor(sourceCanvas.height * (cropBottomRatio - cropTopRatio)));
   const sx = Math.floor(sourceCanvas.width * cropLeftRatio);
   const sy = Math.floor(sourceCanvas.height * cropTopRatio);
 
-  // Upscale small crops so MRZ characters are at least ~28px tall for Tesseract
-  const scale = sw < 900 ? 1.6 : 1.0;
+  // Upscale small crops so MRZ characters are at least ~32px tall for Tesseract
+  const scale = sw < 1000 ? 1.8 : 1.0;
   const roi = document.createElement("canvas");
   roi.width = Math.floor(sw * scale);
   roi.height = Math.floor(sh * scale);
@@ -371,7 +410,7 @@ function buildPreprocessedRoiCanvas(
   const img = rCtx.getImageData(0, 0, roi.width, roi.height);
   const data = img.data;
 
-  // Compute min/max luminance (5th/95th-like stretch) for strong contrast
+  // Compute min/max luminance for strong contrast stretch
   let minLum = 255;
   let maxLum = 0;
   const lums = new Uint8Array(roi.width * roi.height);
@@ -384,11 +423,16 @@ function buildPreprocessedRoiCanvas(
   }
 
   const range = Math.max(25, maxLum - minLum);
-  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+  const normLums = new Uint8Array(lums.length);
+  for (let p = 0; p < lums.length; p++) {
     let norm = ((lums[p] - minLum) * 255) / range;
-    // Slight S-curve contrast boost to separate dark ink from paper background
     norm = norm < 128 ? norm * 0.82 : Math.min(255, 128 + (norm - 128) * 1.25);
-    const v = Math.max(0, Math.min(255, Math.round(norm)));
+    normLums[p] = Math.max(0, Math.min(255, Math.round(norm)));
+  }
+
+  const otsu = binarize ? computeOtsuThreshold(normLums) : -1;
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const v = binarize ? (normLums[p] <= otsu ? 0 : 255) : normLums[p];
     data[i] = v;
     data[i + 1] = v;
     data[i + 2] = v;
@@ -461,8 +505,8 @@ export async function runOnDeviceOcr(
 
   const worker = await getTesseractWorker();
 
-  // Pass A: Focused MRZ strip (lower 48% of the frame where the alignment guide sits)
-  const mrzCanvas = buildPreprocessedRoiCanvas(canvas, 0.48, 0.96, 0.02, 0.98);
+  // Pass A: Focused MRZ strip with Otsu binarization (lower 48% of the frame)
+  const mrzCanvas = buildPreprocessedRoiCanvas(canvas, 0.48, 0.96, 0.02, 0.98, true);
   try {
     await worker.setParameters({
       tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789< ",
